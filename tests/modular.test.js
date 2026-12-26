@@ -532,6 +532,60 @@ test('a struck modal resonator rings on after note-off and then frees its voice'
   assert.ok(s.voices.every(v => !v.active));
 });
 
+test('a mallet delivers normalized pulses with decreasing rebounds after an early release', () => {
+  const s = {};
+  modular_init(s, 48000);
+  modular_set_patch(s, {
+    nodes: [
+      { id: 'mallet', type: 'mallet', params: { hardness: 0, texture: 1, contactMs: 1.25, rebound: 0.5, gapMs: 10 } },
+      { id: 'out', type: 'output' },
+    ],
+    cables: [{ from: 'mallet', port: 'out', to: 'out', input: 'audio' }],
+  });
+  modular_midi(s, 0x90, 60, 127);
+  const hits = [], areas = [], noise = [];
+  let energy = 0;
+  for (let i = 0; i < 1500 && s.voices[0].active; i++) {
+    if (i === 5) modular_midi(s, 0x80, 60, 0);
+    modular_render(s);
+    const sig = s.voices[0].signals[0];
+    if (sig.hit) { hits.push(i); areas.push(0); noise.push(0); }
+    areas[areas.length - 1] += sig.force;
+    noise[noise.length - 1] += sig.noise;
+    energy += sig.noise ** 2;
+    assert.equal(sig.out, sig.force + sig.noise);
+  }
+  // 96-sample raised cosine plus one final sample to finish the differenced noise.
+  assert.deepEqual(hits, [0, 97 + 480, 194 + 480 + 312]);
+  assert.ok(areas.every((area, i) => Math.abs(area - 0.5 ** i) < 1e-10));
+  assert.ok(noise.every(mean => Math.abs(mean) < 1e-10));
+  assert.ok(energy > 0.001);
+  assert.ok(!s.voices[0].active);
+});
+
+test('a shared mallet can be disconnected without leaving a second built-in strike', () => {
+  function render(hardness, connected) {
+    const s = {}, patch = MODULAR_PRESETS.find(p => p.name === 'Felt and Wood').patch();
+    patch.macros[0] = hardness;
+    if (!connected) patch.cables = patch.cables.filter(c => c.from !== 'beater');
+    modular_init(s, 48000);
+    modular_set_patch(s, patch);
+    modular_midi(s, 0x90, 60, 127);
+    let energy = 0, duration = 0;
+    const index = patch.nodes.findIndex(n => n.id === 'beater');
+    for (let i = 0; i < 2400; i++) {
+      modular_render(s);
+      if (s.voices[0].signals[index].force > 0) duration++;
+      energy += s.out_l ** 2;
+    }
+    return { energy, duration };
+  }
+  assert.equal(render(1, false).energy, 0);
+  const hard = render(1, true), soft = render(0, true);
+  assert.ok(hard.energy > 0 && soft.energy > 0);
+  assert.ok(hard.duration < soft.duration / 4);
+});
+
 test('a single modal partial follows pitch bends without changing its decay envelope', () => {
   const s = {};
   modular_init(s, 48000);
