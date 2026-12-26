@@ -45,10 +45,11 @@ Type an exact value next to a numeric slider or macro. Press Enter or leave the 
 | Sample & Hold | Holds **in** (or new noise when unpatched) on each rising **trigger**, or at **rate** when the trigger is unpatched. |
 | Function Generator | A rising **trigger** restarts the envelope from zero. **rise** and **fall** are in seconds, and **curve** shapes the 0–1 output. **eoc** pulses for one sample at the end of the fall. In **Loop** mode, a high **run** starts or repeats cycles. Lowering **run** lets the current cycle finish. Unpatched trigger and run follow the voice's note gate. |
 | Clock | Generates a shared **gate** pulse and a 0–1 **phase** ramp. Set **bpm**, **pulses** per beat and the fraction of each pulse spent high (**duty**). With **sync** set to **Host**, the clock follows the DAW's tempo and beat position instead of **bpm**: pulses land on the host's beat grid while the transport plays, and while it is stopped the gate and phase stay at 0 and **reset** is high. Connect **reset** to a sequencer's **reset** so playback restarts at step 1. In Free mode **reset** stays 0. |
-| Gated Clock | Emits **gate** pulses and a **phase** ramp while a key is physically held, or while a connected **run** signal is positive. It starts with a pulse, resets its phase when released, and holds **reset** high while stopped. Connect that output to the sequencer's **reset** input to restart at step 1. With **sync** set to **Host**, the DAW's tempo replaces **bpm**; the clock still starts when a key goes down. |
+| Gated Clock | Emits **gate** pulses and a **phase** ramp while a key is physically held, or while a connected **run** signal is positive. It starts with a pulse, resets its phase when released, and holds **reset** high while stopped. Connect that output to the sequencer's **reset** input to restart at step 1. With **sync** set to **Host**, the DAW's tempo replaces **bpm**; the clock still starts when a key goes down. **Swing** lengthens the first pulse interval of each pair and shortens the second by the same amount. A value of 0.2 gives a 60/40 split. The clock reads the setting once per pair. |
 | Beat Grid | Patch a pulse source into **clock**. Each rising edge advances one column in the grid, starting at step 1. Click a cell to send that step's pulse to output **A**, **B**, **C**, or **D**. Set **Steps** to show and loop over 1–32 columns; scroll horizontally to reach later columns. Shortening the loop keeps the hidden cells for later use. A high **reset** silences the outputs and returns to step 1 for the next rising edge. |
 | Clock Divider | Passes the first and every Nth **clock** pulse, keeping its width. Hold **reset** high to clear the count and suppress the output. |
 | Step Sequencer | Advances on rising **clock**, starting at step 1. **CV** holds the current step value. **Gate** follows the clock when that step passes the **probability** check. **Reset** returns to step 1 and suppresses the gate while high. |
+| Drum Map | Turns seven editable MIDI note numbers into gate outputs. It reads the original key before pitch bend, glide and tuning. Assign a key twice for layers. Connect **choke** to the open hat for same-channel muting by a later closed hat. Use poly mode. |
 | Drum Voice | A rising **trigger** starts a kick, snare, clap, closed hat, open hat, or tom. **Velocity** scales the hit and a high **choke** cuts its tail. **Tune** shifts the selected sound in semitones; **decay** scales its tail time. Hold a note in **Patch Beat** to play the percussion pattern. |
 | GM Drum Kit | Plays one of the Drums instrument's kits (**kit**) with the same synthesized parts. The **key** input (the note's own key when unpatched) picks the GM percussion sound from 35 to 81, as on MIDI channel 10; other keys are silent. A rising **trigger** (the note's gate when unpatched) strikes it at **velocity**. **tune** shifts the pitch in semitones, **decay** scales the decay times, and **level** scales the hit. **left** and **right** carry the kit's pan for that sound, and **out** is unpanned. A new hit fades out older hits of the same Drums part within about 8 ms, and the closed or pedal hi-hat fades out the open hi-hat, as in Drums. Each hit takes a voice, so up to eight sounds ring at once. |
 | Pitch Quantizer | Rounds MIDI note values to the closest note in the chosen **root** and **scale**, choosing the lower note on ties. |
@@ -101,7 +102,46 @@ Drum Voice also offers **Rimshot**, **Cowbell**, **Shaker**, **Crash**, and **Ri
 
 **Wine Glass (Modular)** and **Kalimba (Modular)** take their material, damping, hardness, and strike position from Physical. **Hardness** below 1 makes the strike a finite contact pulse; the **velocity** input controls the hit. **Strike Position** shifts which modes are excited, and 0 keeps the unweighted Modular response. The original Physical room, stereo, and release behavior can still differ.
 
-### Synth presets
+### Synth presets by genre
+
+Select **Preset genre** to reveal **Subgenre**. Each of the 12 synth genres has five subgenres with three patches each. The first six banks also have three starting sounds per genre. Search works across the whole library when **All genres** is selected. Try `dnb reese`, `dub chord`, or `gated sync`. The current sound stays loaded until you pick another preset. Flat CLAP and REAPER lists include the genre and subgenre in the name.
+
+| Genre | Starting sounds | Subgenres | Hold a key for tempo-synced gates |
+| --- | --- | --- | --- |
+| Synthwave | Night Drive Bass, Neon Brass, Tape Pad | Outrun, Darksynth, Dreamwave, Chillsynth | Spacesynth |
+| House | Cellar Bass, Loft Organ, Vinyl Stab | Deep House, Tech House, French House, Progressive House | Electro House |
+| Techno | Acid Bass, Alloy Pluck, Rotor Lead | Acid Techno, Dub Techno, Industrial Techno, Melodic Techno | Minimal Techno |
+| Trance | Summit Lead, Prism Pluck, Rolling Bass | Uplifting Trance, Psytrance, Progressive Trance, Hard Trance | Goa Trance |
+| Drum & Bass | Tunnel Reese, Siren Lead, Liquid Keys | Liquid, Neurofunk, Jump Up, Jungle | Dancefloor |
+| Ambient | Tidal Pad, Frost Bell, Dusk Drone | Dark Ambient, Space Ambient, Drone, Ambient Dub | Berlin School |
+
+The other six banks include the following sounds. Search for `gated sync` within a genre to find its clocked patches.
+
+| Genre | Subgenres | Try |
+| --- | --- | --- |
+| Hip Hop | Boom Bap, Trap, Drill, Lo-Fi, G-Funk | Overlap low notes on Switchback Bass for long slides. |
+| UK Garage | 2-Step, Speed Garage, Bassline, Future Garage, Dub Garage | Play short offbeat chords on Night Bus Organ. |
+| Dubstep | Deep Dubstep, Brostep, Melodic Dubstep, Riddim, Tearout | Hold Hydra Growl and move Tone through the vowel sweep. |
+| Hardcore | Gabber, Happy Hardcore, Frenchcore, Hardstyle, Breakbeat Hardcore | Leave space for the rising attack of Reverse Bass. |
+| Pop | City Pop, Electropop, Hyperpop, Dream Pop, Disco Pop | Try Harbour Keys on extended chords. |
+| Cinematic | Trailer, Sci-Fi, Horror, Fantasy, Minimal Score | Hold Cold Breath Texture to hear the filtered noise change. |
+
+On all 198 synth sounds **Macro 1 (Tone)** moves the base filter cutoff while preserving the envelope and LFO movement. **Macro 2** controls **Decay** on sounds with no sustain and **Release** on the others. Both start at 25%. Try low single notes on Mandible Growl, short chords on Mist Chord, or sustained chords on Breathing Choir.
+
+All gated synth patches have **Macro 3 (Gate Width)**. Hold a note to start a pattern at the host tempo. Edit lane A of the Beat Grid for note attacks and lane B for filter accents. Try Seven Pluck against a four-beat loop to hear the seven-step pattern shift. Release the key to stop the pulses and let the effects ring out.
+
+### Drum banks
+
+- **Drum Hits** has 32 one-shots. Play any key at different velocities. Macro 1 tunes the layers and Macro 2 controls their decay.
+- **Drum Kits** has one seven-key kit per genre. The rack shows the key assignments above the canvas. Change them in Drum Map. The defaults are MIDI 36 kick, 38 snare, 39 clap, 42 closed hat, 46 open hat, 48 tom and 55 percussion. A new closed hat cuts off a ringing open hat on the same MIDI channel.
+- **Drum Loops** has three grooves per genre, using the same sounds as the corresponding kit. Hold a key to run the 16-step pattern at host tempo. Release and press again to restart. Grid 0 contains kick, snare, clap and closed hat. Grid 1 contains open hat, tom and percussion. The sequencer supplies the hat and percussion accents.
+- Kits and loops share **Kick Tune**, **Snare Tone** and **Hat Decay**. Loops add **Swing** on Macro 4. Its midpoint gives a 60/40 split. Try **2-Step** at 132 BPM and compare it with the knob at zero.
+
+### Auditioning the banks
+
+Run `node scripts/audition-modular-genres.js` to render the banks, or `node scripts/audition-modular-genres.js .cache/dub "Dub Techno"` for a selection. Search for `Drum Kits` to hear the seven keys in order or `Drum Loops` for a bar of each beat at its suggested tempo. The default directory is `.cache/modular-genres`. Each four-second slot in `matched.wav` targets −20 LUFS with a 0.92 sample peak ceiling. The individual `raw-N.wav` files retain patch levels. Both versions fade out over the last 100 ms. See `index.json` for note numbers, original levels, start times and playback gains.
+
+### Synth conversions
 
 `src/presets/modular.js` rebuilds supported Synth presets from Modular modules. It maps classic oscillators, wavetable banks and position sweeps, per-copy unison, sync and PM, filter settings, velocity, and supported LFO and envelope controls. It also maps the Synth's effects, Mod Env, LFO 2 and mod matrix:
 
