@@ -908,6 +908,32 @@ struct Engine {
             sig[0] = input + (wet - input) * p[2];
             break;
         }
+        case Type::body: {
+            if (st.key[0] != p[0] || st.key[1] != p[1] || st.key[2] != p[2] || st.key[3] != p[3]) {
+                st.key = {p[0], p[1], p[2], p[3]};
+                for (size_t k = 0; k < kBodyModes; ++k) {
+                    const auto &mode = kBodies[size_t(p[0])][k];
+                    const double g = std::tan(kPi * std::min(0.45, mode[0] / (p[1] * rate)));
+                    const double loss = (0.5 + 1.5 * p[2]) / mode[1];
+                    const double tilt = 1 + (p[3] - 0.5) * (2.0 * k / (kBodyModes - 1) - 1) * 1.6;
+                    st.a1[k] = 1 / (1 + g * (g + loss));
+                    st.a2[k] = g;
+                    st.b[k] = mode[2] * loss * tilt;
+                }
+            }
+            // Parallel state-variable bandpasses with Q-independent peak gain.
+            const double x = read(v, n, 0);
+            double wet = 0;
+            for (size_t k = 0; k < kBodyModes; ++k) {
+                const double band = (st.y1[k] + st.a2[k] * (x - st.y2[k])) * st.a1[k];
+                st.y1[k] = 2 * band - st.y1[k];
+                st.y2[k] += 2 * st.a2[k] * band;
+                wet += band * st.b[k];
+            }
+            sig[1] = std::clamp(wet, -1e6, 1e6);
+            sig[0] = x + (wet - x) * p[4];
+            break;
+        }
         case Type::comb: {
             auto &line = v.lines[size_t(n.line)];
             const double delay = std::clamp(p[0] * rate / 1000, 1.0, double(kLineSamples - 2));
