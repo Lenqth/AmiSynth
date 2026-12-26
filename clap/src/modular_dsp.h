@@ -1078,7 +1078,16 @@ struct Engine {
             auto &line = v.lines[size_t(n.line)];
             const bool gate = read(v, n, 1, v.held) >= 0.5;
             const double breath = std::clamp(read(v, n, 2, 1), 0.0, 1.0) * p[0];
-            st.env += ((gate ? breath : 0) - st.env) * lag(gate ? p[3] : 0.018);
+            // Tonguing starts once per breath. Overlapping legato notes keep the same attack.
+            if (gate && !st.gate) {
+                st.value = std::clamp(read(v, n, 3, 1), 0.0, 1.0);
+                st.p0 = p[6] * st.value;
+                st.p1 = std::exp(-1 / (0.006 * rate));
+                st.p2 = lag(1 / (2 * kPi * 5100));
+                st.ic3 = 0;
+            }
+            const double attack = p[3] * (1 + 0.4 * (1 - st.value)) * (1 - 0.6 * st.p0);
+            st.env += ((gate ? breath : 0) - st.env) * lag(gate ? attack : 0.018);
             const double hz = std::clamp(440 * std::pow(2.0, (read(v, n, 0, 69) - 69) / 12),
                 rate / (2 * (kLineSamples - 2)), rate * 0.2);
             if (st.key[0] != hz || st.key[1] != p[2]) {
@@ -1106,7 +1115,12 @@ struct Engine {
             st.amp = std::max(std::abs(ringing), st.amp * 0.9995);
             st.gate = gate;
             st.mode = st.env > 1e-5 || st.amp > 1e-4 ? 1 : 0;
-            sig[0] = (ringing + (noise - st.ic2) * st.env * p[4] * 0.07) * p[5];
+            const double hiss = noise - st.ic2;
+            st.ic3 += st.p2 * (hiss - st.ic3);
+            sig[2] = st.value * st.env * (hiss * p[4] * 0.07 + st.ic3 * st.p0 * 1.8);
+            sig[1] = st.value * ringing;
+            sig[0] = (sig[1] + sig[2]) * p[5];
+            st.p0 = st.p0 > 1e-8 ? st.p0 * st.p1 : 0;
             break;
         }
         case Type::modal: {

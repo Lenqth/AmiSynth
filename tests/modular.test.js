@@ -735,6 +735,57 @@ test('a pulse wave has no DC offset at any width', () => {
   assert.ok(Math.abs(sum / 48000) < 0.002);
 });
 
+test('Velvet Reed keeps its fundamental at both Breath endpoints and follows velocity', () => {
+  function fundamental(key, velocity, breath) {
+    const s = {}, rate = 48000;
+    const patch = MODULAR_PRESETS.find(p => p.name === 'Velvet Reed').patch();
+    patch.macros[0] = breath;
+    modular_init(s, rate);
+    modular_set_patch(s, patch);
+    modular_midi(s, 0x90, key, velocity);
+    let x = 0, y = 0;
+    const step = 2 * Math.PI * 440 * 2 ** ((key - 69) / 12) / rate;
+    for (let i = 0; i < 28800; i++) {
+      modular_render(s);
+      if (i >= 14400) {
+        x += s.out_l * Math.sin(step * i);
+        y += s.out_l * Math.cos(step * i);
+      }
+    }
+    return 2 * Math.hypot(x, y) / 14400;
+  }
+  for (const key of [45, 69, 93]) {
+    const soft = fundamental(key, 30, 0);
+    const strong = fundamental(key, 110, 0);
+    const full = fundamental(key, 110, 1);
+    assert.ok(soft > 0.005 && strong > 2 * soft && full > 2 * strong, [key, soft, strong, full].join(', '));
+  }
+});
+
+test('Reed Pipe isolates the tongue transient and leaves connected legato notes untongued', () => {
+  const patch = MODULAR_PRESETS.find(p => p.name === 'Velvet Reed').patch();
+  patch.macros[1] = 1;
+  const reed = patch.nodes.findIndex(n => n.type === 'reedPipe');
+  patch.nodes[reed].params.noise = 0;
+  const s = {};
+  modular_init(s, 48000);
+  modular_set_patch(s, patch);
+  modular_midi(s, 0x90, 57, 110);
+  let attack = 0, legato = 0;
+  const gain = patch.nodes.find(n => n.id === 'level').params;
+  const level = gain.from + patch.macros[0] * (gain.to - gain.from);
+  for (let i = 0; i < 18000; i++) {
+    if (i === 12000) modular_midi(s, 0x90, 60, 80);
+    modular_render(s);
+    const { tone, air, out } = s.voices[0].signals[reed];
+    assert.ok(Math.abs(out - (tone + air) * level) < 1e-10);
+    if (i < 2400) attack += air * air;
+    if (i >= 12000) legato += air * air;
+  }
+  assert.ok(attack > 0.001);
+  assert.equal(legato, 0);
+});
+
 test('the Reed Pipe sustains the played pitch and finishes its release', () => {
   const patch = MODULAR_PRESETS.find(preset => preset.name === 'Velvet Reed').patch();
   const s = {};
