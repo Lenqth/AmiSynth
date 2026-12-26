@@ -104,6 +104,17 @@ const pulse = (width, rate, depth) => ({
   osc1_waveform: 1, osc1_pulse_width: width, lfo_rate_hz: rate, lfo_pulse_width: depth,
 });
 const stack = (voices, cents) => ({ ...saws, unison_voices: voices, unison_detune_cents: cents });
+const slide = (glide_ms, decay, sustain) => ({
+  ...bass, ...fm, voice_mode: 2, glide_ms, osc2_transpose_cents: 1200, fm_index: 0.31,
+  amp_decay_ms: decay, amp_sustain: sustain, filter_resonance: 0.12,
+});
+const tines = (ratioCents, index) => ({
+  ...keys, ...fm, osc2_transpose_cents: ratioCents, fm_index: index, amp_decay_ms: 1700, amp_sustain: 0.13,
+});
+const syncLead = (pitch, sweepCents) => ({
+  ...lead, ...saws, osc1_level: 0.38, osc2_level: 0.8, osc2_hard_sync: 1,
+  osc2_transpose_cents: pitch, osc2_env_pitch_cents: sweepCents,
+});
 
 export const MODULAR_GENRE_PRESETS = [
   genrePatch('Synthwave', 'Night Drive Bass', 'retro analog octave', 'Short octave pulses with a saw edge.', {
@@ -600,4 +611,414 @@ export const MODULAR_GENRE_PRESETS = [
       ...pad, ...sweep(3, 0.43, 0.15, 0.41), amp_attack_ms: 42, amp_release_ms: 435,
       filter_env_attack_ms: 87, filter_cutoff_hz: 820, master_volume_db: -5,
     }, chorus(0.32), hall(0.36))),
+
+  ...bank('Hip Hop', 'Boom Bap', 'east coast vinyl sample',
+    sound('Crate Bass', 'Filtered octave bass with a short plucked attack.', {
+      ...bass, osc1_waveform: 2, osc2_waveform: 0, osc2_transpose_cents: 1200, osc2_level: 0.25,
+      filter_cutoff_hz: 320, filter_env_decay_ms: 160, amp_decay_ms: 810, amp_sustain: 0.21,
+      master_volume_db: 1,
+    }),
+    sound('Dust Cap Keys', 'Muted electric keys with vinyl-like pitch drift.', {
+      ...tines(1902, 0.81), noise_level: 0.047, lfo_rate_hz: 0.63, lfo_pitch_cents: 9, filter_cutoff_hz: 670,
+    }, chorus(0.22, 0.31), hall(0.12, 0.44)),
+    sound('Horn Cut Stab', 'A brassy hit with a quick swell and an abrupt tail.', {
+      ...pluck, ...saws, osc2_transpose_cents: 700, amp_attack_ms: 17, filter_env_attack_ms: 41,
+      filter_cutoff_hz: 570, amp_decay_ms: 860, amp_release_ms: 90, master_volume_db: -8,
+    }, hall(0.17, 0.49))),
+  ...bank('Hip Hop', 'Trap', '808 south',
+    sound('Trunk Sub', 'A pitched attack rolls into a long sliding sub.', {
+      ...slide(84, 2340, 0.3), fm_index: 0.62, osc1_level: 0.36, osc2_level: 0.74, osc2_transpose_cents: 0,
+      osc2_env_pitch_cents: 1070, filter_env_decay_ms: 91, filter_cutoff_hz: 460, filter_drive: 0.5,
+      master_volume_db: -3,
+    }),
+    sound('Ice Bell', 'A bright high chime with a tumbling echo.', {
+      ...pluck, ...fm, fm_index: 0.92, osc2_transpose_cents: 2320, amp_decay_ms: 1910,
+      amp_release_ms: 1120, filter_cutoff_hz: 2470, master_volume_db: -4,
+    }, echo(0.22, 0.42, 1), hall(0.32, 0.82)),
+    sound('Pocket Flute Lead', 'A breathy triangle with a small scoop on each attack.', {
+      ...lead, osc1_waveform: 2, osc2_waveform: 3, osc2_env_pitch_cents: -135, filter_env_decay_ms: 145,
+      noise_level: 0.1, amp_attack_ms: 33, lfo_rate_hz: 5.7, lfo_pitch_cents: 11, filter_cutoff_hz: 1310,
+    }, hall(0.24))),
+  ...bank('Hip Hop', 'Drill', 'uk 808',
+    sound('Switchback Bass', 'Long portamento and a hard third harmonic for overlapping notes.', {
+      ...slide(210, 1570, 0.63), fm_index: 0.85, osc2_transpose_cents: 1902, filter_drive: 0.71,
+      filter_cutoff_hz: 590, amp_release_ms: 120, master_volume_db: -3,
+    }),
+    sound('Frosted Pluck', 'A hollow triangle with a cold metallic onset.', {
+      ...pluck, osc1_waveform: 2, osc2_waveform: 3, osc2_transpose_cents: 1900, osc2_level: 0.32,
+      filter_cutoff_hz: 810, amp_decay_ms: 1420, amp_release_ms: 510, master_volume_db: -1,
+    }, echo(0.21, 0.34, 3), hall(0.29)),
+    sound('Underpass Choir', 'A dark vowel layer doubled an octave below.', {
+      ...pad, ...sweep(2, 0.64, 0.21, 0.23), osc2_transpose_cents: -1200, osc2_level: 0.28,
+      amp_attack_ms: 265, filter_cutoff_hz: 780, filter_env_amount_oct: 1.2, master_volume_db: -6,
+    }, hall(0.36, 0.91, 0.72))),
+  ...bank('Hip Hop', 'Lo-Fi', 'lofi lo fi chill beats',
+    sound('Felt Keys', 'Soft FM keys with a quiet noise floor and tape flutter.', {
+      ...tines(1200, 0.45), noise_level: 0.071, filter_cutoff_hz: 610, amp_attack_ms: 21,
+      lfo_rate_hz: 0.77, lfo_pitch_cents: 13, filter_env_amount_oct: 1.5, master_volume_db: -5,
+    }, chorus(0.29, 0.37, 4), hall(0.17, 0.54, 0.7)),
+    sound('Sunroom Pad', 'Dusty upper harmonics above a drifting sine.', {
+      ...pad, ...sweep(3, 0.27, 0.38, 0.18), osc2_waveform: 3, noise_level: 0.1, lfo_pitch_cents: 9,
+      filter_cutoff_hz: 570, amp_attack_ms: 315, filter_env_amount_oct: 1.45,
+    }, chorus(0.29, 0.16), hall(0.22)),
+    sound('Cardboard Bass', 'A short soft bass that leaves space after each hit.', {
+      ...bass, osc1_waveform: 3, osc2_waveform: 2, osc2_transpose_cents: 1200, filter_cutoff_hz: 310,
+      amp_decay_ms: 860, amp_sustain: 0.065, filter_env_amount_oct: 1.7, amp_attack_ms: 11, master_volume_db: -2,
+    })),
+  ...bank('Hip Hop', 'G-Funk', 'west coast g funk',
+    sound('Boulevard Lead', 'A smooth portamento whistle with a fine saw edge.', {
+      ...lead, glide_ms: 144, osc1_waveform: 3, osc2_waveform: 0, osc2_level: 0.16, filter_cutoff_hz: 1540,
+      lfo_rate_hz: 5.2, lfo_pitch_cents: 17,
+    }, echo(0.13, 0.23, 1)),
+    sound('Chrome Bass', 'A rubbery low pulse with an accented filter.', {
+      ...bass, ...pulse(0.34, 0.75, 0.24), osc2_waveform: 3, filter_cutoff_hz: 390, filter_resonance: 0.56,
+      filter_env_decay_ms: 315, amp_sustain: 0.52, master_volume_db: -4,
+    }),
+    sound('Cruise Chord', 'A bright wah chord for short offbeat hits.', {
+      ...keys, ...saws, filter_cutoff_hz: 510, filter_env_attack_ms: 123, filter_env_decay_ms: 510,
+      filter_resonance: 0.63, amp_release_ms: 155,
+    }, chorus(0.25, 0.51))),
+
+  ...bank('UK Garage', '2-Step', 'ukg two step shuffle',
+    sound('Skip Bass', 'A short low triangle with a tuned FM knock.', {
+      ...bass, ...fm, osc1_waveform: 2, fm_index: 0.73, osc2_transpose_cents: 1200, filter_cutoff_hz: 440,
+      amp_decay_ms: 550, amp_sustain: 0.18, filter_env_decay_ms: 127, master_volume_db: 1,
+    }),
+    sound('Night Bus Organ', 'A bright pulse under a round, chiming fifth.', {
+      ...keys, osc1_waveform: 1, osc1_pulse_width: 0.23, osc2_waveform: 3, osc2_transpose_cents: 1900,
+      filter_cutoff_hz: 1460, amp_release_ms: 125, filter_env_amount_oct: 0.7, amp_sustain: 0.62,
+      master_volume_db: -14,
+    }, chorus(0.23, 0.67)),
+    sound('Button Pluck', 'A descending bell fragment followed by a tight delay.', {
+      ...pluck, ...fm, osc2_transpose_cents: 1630, osc2_env_pitch_cents: 680, fm_index: 0.86,
+      amp_decay_ms: 690, filter_cutoff_hz: 1190, filter_env_decay_ms: 260, master_volume_db: -2,
+    }, echo(0.22, 0.26, 0))),
+  ...bank('UK Garage', 'Speed Garage', 'ukg 4x4 speed',
+    sound('Rewind Reese', 'Detuned saw bass with a rising filter and a long glide.', {
+      ...bass, ...saws, voice_mode: 2, glide_ms: 131, filter_cutoff_hz: 320, osc2_detune_cents: 34,
+      filter_env_attack_ms: 235, filter_env_amount_oct: 2.6, filter_env_decay_ms: 730, filter_drive: 0.43,
+    }),
+    sound('Siren Fifth Lead', 'A steep upward scoop above a square root.', {
+      ...lead, osc1_waveform: 1, osc2_waveform: 0, osc2_transpose_cents: 700, osc2_env_pitch_cents: -1100,
+      filter_env_decay_ms: 650, filter_cutoff_hz: 1440, master_volume_db: -10,
+    }, echo(0.24, 0.39)),
+    sound('Warehouse Chord', 'Clipped midrange chords with a dub-like echo.', {
+      ...keys, ...saws, filter_mode: 2, filter_cutoff_hz: 540, filter_env_amount_oct: 1.35,
+      amp_sustain: 0.19, amp_release_ms: 130, filter_resonance: 0.26, master_volume_db: 3,
+    }, echo(0.23, 0.42, 1), hall(0.15))),
+  ...bank('UK Garage', 'Bassline', 'ukg 4x4 northern',
+    sound('Spring Bass', 'A lively FM bend with an accented resonant attack.', {
+      ...bass, ...fm, fm_index: 2.2, osc2_transpose_cents: 1200, osc2_env_pitch_cents: 540, filter_cutoff_hz: 620,
+      filter_resonance: 0.48, filter_env_decay_ms: 245, filter_drive: 0.28, master_volume_db: -9,
+    }),
+    sound('Lurch Growl', 'A stuttering vowel table over a steady sub.', {
+      ...bass, ...sweep(2, 0.5, 4.6, 0.43), osc2_waveform: 3, filter_cutoff_hz: 920, lfo_filter_oct: 1.86,
+      filter_env_amount_oct: 0.67, filter_resonance: 0.53, master_volume_db: -3,
+    }),
+    sound('Arcade Lead', 'A slender high pulse with a chirping sync transient.', {
+      ...syncLead(1200, 910), osc2_waveform: 1, osc2_pulse_width: 0.23, filter_cutoff_hz: 1690,
+      filter_env_decay_ms: 128, amp_release_ms: 145, master_volume_db: -9,
+    }, echo(0.17, 0.28, 1))),
+  ...bank('UK Garage', 'Future Garage', 'ukg chill atmospheric',
+    sound('Streetlamp Pad', 'A slow exhale of noise behind a filtered pulse.', {
+      ...pad, ...pulse(0.46, 0.29, 0.31), osc2_waveform: 2, noise_level: 0.23, filter_cutoff_hz: 580,
+      filter_env_amount_oct: 1.46, amp_release_ms: 2420, lfo_amp: 0.32,
+    }, chorus(0.27, 0.14), hall(0.41, 0.89)),
+    sound('Raindrop Keys', 'Pitch-worn FM mallets with soft, uneven repeats.', {
+      ...tines(2210, 0.43), lfo_rate_hz: 0.67, lfo_pitch_cents: 8, filter_cutoff_hz: 1110, amp_release_ms: 820,
+      master_volume_db: -4,
+    }, echo(0.32, 0.44), hall(0.29)),
+    sound('Nightfall Sub', 'A legato sine layer softened at both ends.', {
+      ...slide(170, 980, 0.72), amp_attack_ms: 34, amp_release_ms: 280, filter_cutoff_hz: 275, fm_index: 0.16,
+    })),
+  ...bank('UK Garage', 'Dub Garage', 'ukg dubby',
+    sound('Mailbox Stab', 'A plucked fifth with a filtered rhythmic echo.', {
+      ...pluck, ...pulse(0.39, 0.83, 0.28), osc2_transpose_cents: 700, filter_cutoff_hz: 745,
+      filter_env_decay_ms: 390, amp_decay_ms: 760, amp_release_ms: 320,
+    }, echo(0.39, 0.58), hall(0.17)),
+    sound('Pull Up Bass', 'A short sine slide with a bright initial buzz.', {
+      ...slide(97, 740, 0.39), filter_cutoff_hz: 380, filter_drive: 0.46, filter_env_decay_ms: 165,
+      fm_index: 1.12, osc2_transpose_cents: 1902, master_volume_db: -1,
+    }),
+    rhythm('X..x.Xx.', 4, 'Chop Organ', 'A pulsing, hollow organ figure with feedback.', {
+      ...keys, osc1_waveform: 1, osc2_waveform: 3, osc2_transpose_cents: 1200, filter_cutoff_hz: 690,
+      amp_release_ms: 112, master_volume_db: -11,
+    }, echo(0.29, 0.51))),
+
+  ...bank('Dubstep', 'Deep Dubstep', '140 soundsystem',
+    sound('Void Sub', 'A low sliding sine with a faint grain of FM.', {
+      ...slide(128, 1810, 0.86), filter_cutoff_hz: 335, filter_drive: 0.31, fm_index: 0.29, amp_release_ms: 206,
+    }),
+    sound('Pressure Wobble Bass', 'Slow resonant filter pulses shade a sine foundation.', {
+      ...bass, osc2_waveform: 3, osc2_detune_cents: 0, osc2_level: 0.69, filter_cutoff_hz: 420, filter_resonance: 0.57,
+      filter_env_amount_oct: 0.71, lfo_rate_hz: 2.34, lfo_filter_oct: 2.28, master_volume_db: -9,
+    }),
+    sound('Pipe Bell', 'A hollow, inharmonic hit with long stereo repeats.', {
+      ...pluck, ...fm, osc2_transpose_cents: 1460, fm_index: 1.27, filter_cutoff_hz: 1540,
+      amp_decay_ms: 980, amp_release_ms: 780, master_volume_db: 2,
+    }, echo(0.38, 0.68, 4), hall(0.25, 0.86))),
+  ...bank('Dubstep', 'Brostep', 'growl bass music',
+    sound('Hydra Growl', 'Two moving formants with a driven low octave.', {
+      ...bass, ...sweep(2, 0.5, 3.5, 0.47), osc2_waveform: 4, osc2_wt_bank: 4, osc2_wt_position: 0.48,
+      osc2_transpose_cents: -1200, filter_cutoff_hz: 1350, lfo_filter_oct: 2, filter_drive: 0.88,
+      master_volume_db: -2,
+    }),
+    sound('Plasma Lead', 'A torn sync octave with a stepped filter.', {
+      ...syncLead(1200, 1960), lfo_waveform: 4, lfo_rate_hz: 8.1, lfo_filter_oct: 1.7,
+      filter_cutoff_hz: 1740, filter_env_decay_ms: 570, filter_drive: 0.62,
+    }, echo(0.13, 0.27, 0)),
+    rhythm('Xx..X.xx', 4, 'Piston Bass', 'A gated, sliding FM burst with a biting upper edge.', {
+      ...bass, ...fm, osc2_transpose_cents: 1900, osc2_env_pitch_cents: 920, fm_index: 3.8,
+      filter_cutoff_hz: 860, filter_env_decay_ms: 280, filter_drive: 0.58, amp_release_ms: 63,
+      master_volume_db: -2,
+    })),
+  ...bank('Dubstep', 'Melodic Dubstep', 'melodic bass future',
+    sound('Sunburst Chord', 'A soaring detuned octave for big chord changes.', {
+      ...keys, ...stack(4, 47), osc2_transpose_cents: 1200, filter_cutoff_hz: 2350, filter_env_attack_ms: 76,
+      amp_attack_ms: 33, amp_sustain: 0.78, amp_release_ms: 655,
+    }, chorus(0.23), hall(0.32)),
+    sound('Skylark Lead', 'A high PWM lead with a soft delayed double.', {
+      ...lead, ...pulse(0.46, 0.78, 0.26), osc2_waveform: 3, osc2_transpose_cents: 1200, amp_attack_ms: 27,
+      filter_cutoff_hz: 2030, filter_env_amount_oct: 1.2,
+    }, echo(0.24), hall(0.27)),
+    sound('Glacier Pad', 'A rising harmonic bed on top of a solid low square.', {
+      ...pad, ...sweep(3, 0.54, 0.2, 0.42), osc2_transpose_cents: -1200, filter_cutoff_hz: 1540,
+      lfo_amp: 0.3, filter_env_attack_ms: 1160, master_volume_db: -7,
+    }, chorus(0.37), hall(0.4, 0.91))),
+  ...bank('Dubstep', 'Riddim', 'minimal bass chop',
+    rhythm('X.X.XxX.', 4, 'Spring Trap Growl', 'A clocked square and digital table with a nasal filter.', {
+      ...bass, ...sweep(4, 0.47, 1.21, 0.41), filter_mode: 2, filter_cutoff_hz: 515,
+      filter_env_amount_oct: 2, filter_resonance: 0.43, amp_release_ms: 53, master_volume_db: 3,
+    }),
+    sound('Scrap Bass', 'A resonant FM clang with a slow downward pitch sweep.', {
+      ...bass, ...fm, fm_index: 4.3, osc2_transpose_cents: 2230, osc2_env_pitch_cents: 430, filter_env_decay_ms: 725,
+      filter_cutoff_hz: 1080, filter_drive: 0.54, filter_resonance: 0.52,
+    }),
+    sound('Alarm Stab', 'A squealing band-limited hard sync snap.', {
+      ...syncLead(1900, 1450), ...pluck, filter_cutoff_hz: 1830, filter_env_decay_ms: 246, amp_decay_ms: 710,
+      master_volume_db: -3,
+    }, echo(0.21, 0.29, 1))),
+  ...bank('Dubstep', 'Tearout', 'heavy distorted bass',
+    sound('Crusher Growl', 'Dark detuned saws with a pulsing notch and heavy drive.', {
+      ...bass, ...stack(3, 55), filter_mode: 3, filter_cutoff_hz: 935, filter_drive: 0.95,
+      lfo_rate_hz: 4.75, lfo_filter_oct: 2.72, sub_osc_level: 0.35, master_volume_db: -1,
+    }),
+    sound('Torque Lead', 'Rapidly moving sidebands from a detuned FM pair.', {
+      ...lead, ...fm, osc2_transpose_cents: 920, osc2_env_pitch_cents: -1420, fm_index: 3.55,
+      filter_cutoff_hz: 1080, filter_env_decay_ms: 490, filter_drive: 0.78, amp_release_ms: 115,
+    }, hall(0.18, 0.38)),
+    rhythm('Xxx.X.Xx', 4, 'Saw Cutter Bass', 'Repeated sync attacks for rapid bass cuts.', {
+      ...syncLead(700, 2400), ...bass, filter_cutoff_hz: 1260, filter_drive: 0.69,
+      filter_env_decay_ms: 147, sub_osc_level: 0.27, master_volume_db: -3,
+    })),
+
+  ...bank('Hardcore', 'Gabber', 'rave hardcore rotterdam',
+    sound('Hangar Hoover', 'Wide PWM over a diving saw octave.', {
+      ...stack(3, 54), ...pulse(0.43, 3.4, 0.33), osc2_transpose_cents: -1200, osc2_level: 0.8,
+      osc2_env_pitch_cents: 2150, filter_env_decay_ms: 830, filter_cutoff_hz: 2800, amp_release_ms: 220,
+    }, chorus(0.37, 0.9, 4)),
+    sound('Factory Stab', 'A gritty sync stab with a pitched top layer.', {
+      ...pluck, ...saws, osc2_hard_sync: 1, osc2_transpose_cents: 1900, osc2_env_pitch_cents: -1450,
+      filter_cutoff_hz: 1630, filter_drive: 0.77, amp_decay_ms: 730, filter_env_decay_ms: 260,
+    }, hall(0.17, 0.35)),
+    sound('Concrete Bass', 'A driven low saw pair with a quick pitch kick.', {
+      ...bass, ...saws, osc2_env_pitch_cents: 1240, filter_env_decay_ms: 82, filter_cutoff_hz: 820,
+      filter_drive: 0.91, amp_release_ms: 32, amp_sustain: 0.72, master_volume_db: -3,
+    })),
+  ...bank('Hardcore', 'Happy Hardcore', 'uk rave euphoric',
+    sound('Candy Lead', 'A clear square melody over two detuned saw voices.', {
+      ...lead, ...stack(2, 29), osc1_waveform: 1, osc2_transpose_cents: 1200, filter_cutoff_hz: 3200,
+      amp_attack_ms: 6, amp_release_ms: 218, glide_ms: 41, master_volume_db: -9,
+    }, echo(0.18, 0.22, 1), hall(0.19)),
+    sound('Rush Keys', 'A bright percussive piano-like layer for fast chords.', {
+      ...tines(1902, 1.21), osc2_detune_cents: -5, filter_cutoff_hz: 1460, filter_env_decay_ms: 150,
+      amp_decay_ms: 970, amp_release_ms: 280, master_volume_db: -6,
+    }, chorus(0.22, 0.72), hall(0.16, 0.48)),
+    sound('Bounce Bass', 'A snappy saw octave under a steady square.', {
+      ...bass, osc1_waveform: 1, osc2_waveform: 0, osc2_transpose_cents: -1200, filter_cutoff_hz: 555,
+      filter_env_decay_ms: 116, amp_sustain: 0.52, amp_release_ms: 43,
+    })),
+  ...bank('Hardcore', 'Frenchcore', 'fast hard dance',
+    sound('Crossfire Lead', 'Clipped saw fifths race into a rising sync attack.', {
+      ...syncLead(700, -590), unison_voices: 3, unison_detune_cents: 38, filter_drive: 0.56,
+      filter_cutoff_hz: 2460, filter_env_decay_ms: 253, amp_release_ms: 147,
+    }, hall(0.24, 0.61)),
+    sound('Aftershock Bass', 'A downward FM bite with a heavy octave undertone.', {
+      ...bass, ...fm, fm_index: 2.82, osc2_transpose_cents: 1200, osc2_env_pitch_cents: 1160,
+      filter_drive: 0.86, filter_env_decay_ms: 191, filter_cutoff_hz: 755, sub_osc_level: 0.36,
+      master_volume_db: -3,
+    }),
+    rhythm('X.xXx.X.', 4, 'Rail Gun Pluck', 'A fast resonant gate with a short stairstep echo.', {
+      ...pluck, ...pulse(0.32, 2.6, 0.26), osc2_transpose_cents: 1200, filter_cutoff_hz: 1260,
+      filter_resonance: 0.58, amp_release_ms: 62, filter_env_decay_ms: 173, master_volume_db: -8,
+    }, echo(0.18, 0.27, 0))),
+  ...bank('Hardcore', 'Hardstyle', 'euphoric hard dance',
+    sound('Floodgate Lead', 'A sharp glide into wide detuned octave saws.', {
+      ...lead, ...stack(4, 58), glide_ms: 91, osc2_transpose_cents: 1200, filter_cutoff_hz: 2750, filter_drive: 0.38,
+      amp_attack_ms: 5, amp_release_ms: 380,
+    }, echo(0.16, 0.34), hall(0.25)),
+    sound('Screech Lead', 'A rising sync scream through a narrow moving band.', {
+      ...syncLead(1900, -1860), filter_mode: 2, filter_cutoff_hz: 1030, filter_env_amount_oct: 1.4,
+      filter_env_decay_ms: 930, filter_resonance: 0.44, lfo_rate_hz: 6.1, lfo_filter_oct: 0.46,
+      master_volume_db: 0,
+    }, hall(0.21, 0.64)),
+    sound('Reverse Bass', 'A reversed filter swell for the offbeat.', {
+      ...bass, ...saws, filter_cutoff_hz: 250, filter_env_attack_ms: 173, filter_env_decay_ms: 144,
+      filter_env_amount_oct: 3.8, amp_attack_ms: 131, filter_drive: 0.64, sub_osc_level: 0.24,
+      master_volume_db: -3,
+    })),
+  ...bank('Hardcore', 'Breakbeat Hardcore', 'old skool rave breaks',
+    sound('Pirate Chord', 'A pitched minor third with a sampled brass attack.', {
+      ...keys, ...saws, osc2_transpose_cents: 300, filter_cutoff_hz: 920, filter_env_attack_ms: 25,
+      filter_env_decay_ms: 355, amp_decay_ms: 570, amp_sustain: 0.07, amp_release_ms: 132, master_volume_db: -4,
+    }, chorus(0.26, 0.7), hall(0.18)),
+    sound('Bleep Lead', 'A hard triangle blip with a resonant electronic chirp.', {
+      ...pluck, osc1_waveform: 2, osc2_waveform: 3, osc2_transpose_cents: 1200, osc2_env_pitch_cents: 1270,
+      filter_cutoff_hz: 905, filter_resonance: 0.61, amp_decay_ms: 570, master_volume_db: 1,
+    }, echo(0.29, 0.47)),
+    sound('Breaks Sub', 'A sine bass that pitches down and hangs under breaks.', {
+      ...slide(38, 1340, 0.46), osc2_env_pitch_cents: 1430, filter_env_decay_ms: 178, fm_index: 0.87,
+      filter_cutoff_hz: 410, amp_release_ms: 248, master_volume_db: -4,
+    })),
+
+  ...bank('Pop', 'City Pop', 'japanese funk disco',
+    sound('Harbour Keys', 'A clean electric tine with a wide stereo chorus.', {
+      ...tines(2400, 0.7), filter_cutoff_hz: 1540, filter_env_decay_ms: 337, amp_release_ms: 570,
+      lfo_rate_hz: 5.1, lfo_amp: 0.12, master_volume_db: -5,
+    }, chorus(0.39, 0.59, 4), hall(0.19, 0.61)),
+    sound('Freeway Brass', 'Two saws open into a soft brass section.', {
+      ...keys, ...stack(2, 15), filter_env_attack_ms: 69, filter_env_decay_ms: 530, filter_cutoff_hz: 740,
+      filter_env_sustain: 0.43, amp_attack_ms: 23, amp_sustain: 0.62,
+    }, chorus(0.23, 0.48), hall(0.18)),
+    sound('Slap Bass', 'An FM pop above a rounded, rapidly closing root.', {
+      ...bass, ...fm, fm_index: 1.63, osc2_transpose_cents: 2400, osc2_env_pitch_cents: 420,
+      filter_cutoff_hz: 348, filter_env_amount_oct: 4, filter_env_decay_ms: 220, amp_sustain: 0.35,
+      master_volume_db: 0,
+    })),
+  ...bank('Pop', 'Electropop', 'synth pop synthpop',
+    sound('Bubble Lead', 'A square wave with an elastic pitch scoop.', {
+      ...lead, ...pulse(0.39, 1.7, 0.21), osc2_waveform: 3, osc2_env_pitch_cents: -420, filter_cutoff_hz: 1520,
+      filter_env_decay_ms: 214, amp_attack_ms: 14, master_volume_db: -9,
+    }, echo(0.19, 0.37), hall(0.13)),
+    sound('Snap Pluck', 'A tight, breathy digital pluck for sparse hooks.', {
+      ...pluck, ...sweep(4, 0.26, 0.41, 0.22), wt_position_filter_env: 0.39, osc2_waveform: 2,
+      filter_cutoff_hz: 1430, amp_decay_ms: 912, noise_level: 0.11, master_volume_db: 1,
+    }, chorus(0.19), echo(0.24, 0.32, 1)),
+    sound('Motion Bass', 'A pulsing octave with a little grit and glide.', {
+      ...bass, ...saws, voice_mode: 2, glide_ms: 67, osc2_transpose_cents: 1200, filter_cutoff_hz: 490,
+      lfo_rate_hz: 1.85, lfo_filter_oct: 0.94, filter_drive: 0.33,
+    })),
+  ...bank('Pop', 'Hyperpop', 'glitch bubblegum',
+    sound('Pixel Lead', 'A narrow high octave with stepped digital chatter.', {
+      ...lead, ...sweep(4, 0.48, 12, 0.38), osc2_transpose_cents: 1200, osc2_pulse_width: 0.16,
+      lfo_waveform: 4, filter_cutoff_hz: 2330, glide_ms: 103,
+    }, echo(0.17, 0.4, 0)),
+    sound('Candy Wrapper Chord', 'Aggressively detuned saws and a pitched noise edge.', {
+      ...keys, ...stack(3, 63), filter_cutoff_hz: 2630, filter_drive: 0.49, noise_level: 0.16,
+      amp_attack_ms: 13, amp_sustain: 0.69, amp_release_ms: 226,
+    }, chorus(0.31, 0.88, 4), hall(0.15)),
+    rhythm('Xx.xXX.x', 4, 'Bubble Wrap Bass', 'Chopped octave FM with a short pitch flick.', {
+      ...bass, ...fm, fm_index: 2.4, osc2_transpose_cents: 1200, osc2_env_pitch_cents: 870,
+      filter_env_decay_ms: 143, filter_cutoff_hz: 733, amp_release_ms: 47,
+    })),
+  ...bank('Pop', 'Dream Pop', 'indie shoegaze',
+    sound('Afterimage Pad', 'Soft pulsing fifths with a blurred attack.', {
+      ...pad, ...pulse(0.44, 0.29, 0.36), osc2_waveform: 2, osc2_transpose_cents: 700,
+      filter_cutoff_hz: 870, filter_env_amount_oct: 1.63, lfo_pitch_cents: 6, amp_release_ms: 3150,
+      master_volume_db: -8,
+    }, chorus(0.39, 0.22, 5), hall(0.47, 0.92)),
+    sound('Porch Bell', 'A clear glass bell with a slightly worn echo.', {
+      ...pluck, ...fm, fm_index: 0.67, osc2_transpose_cents: 1887, filter_cutoff_hz: 1450, amp_attack_ms: 16,
+      amp_decay_ms: 2410, amp_release_ms: 1530, lfo_rate_hz: 0.56, lfo_pitch_cents: 8, master_volume_db: -3,
+    }, echo(0.26, 0.5, 3), hall(0.33, 0.88)),
+    sound('Faded Organ', 'Breathy octave pulses with a gentle rotating tremolo.', {
+      ...keys, ...pulse(0.36, 4.24, 0.16), osc2_transpose_cents: 1200, lfo_amp: 0.29, amp_sustain: 0.8,
+      amp_attack_ms: 89, filter_cutoff_hz: 780, filter_env_amount_oct: 0.8, master_volume_db: -12,
+    }, chorus(0.29, 0.47), hall(0.24))),
+  ...bank('Pop', 'Disco Pop', 'nu disco funk',
+    sound('Mirrorball Strings', 'A bright high ensemble for octave lines and chords.', {
+      ...pad, ...stack(3, 18), osc2_transpose_cents: 1200, amp_attack_ms: 74, amp_release_ms: 560,
+      filter_cutoff_hz: 1920, filter_env_attack_ms: 231, filter_env_amount_oct: 1.35,
+    }, chorus(0.31, 0.4), hall(0.21)),
+    sound('Strut Bass', 'A fast downward pulse sweep and a firm, clean bottom.', {
+      ...bass, ...pulse(0.3, 1.28, 0.18), osc2_waveform: 3, osc2_level: 0.67, filter_cutoff_hz: 459,
+      filter_env_decay_ms: 189, filter_resonance: 0.45, amp_sustain: 0.38, master_volume_db: -3,
+    }),
+    sound('Parquet Stab', 'A clav-like harmonic snap with a fast wah.', {
+      ...pluck, ...sweep(3, 0.22, 0.73, 0.16), wt_position_filter_env: 0.56, filter_cutoff_hz: 860,
+      filter_env_attack_ms: 48, filter_env_decay_ms: 360, filter_resonance: 0.57, amp_decay_ms: 695,
+    }, chorus(0.23, 0.67))),
+
+  ...bank('Cinematic', 'Trailer', 'epic hybrid score',
+    sound('Monolith Brass', 'A deep octave swells into a brassy wall of sound.', {
+      ...pad, ...stack(3, 31), osc2_transpose_cents: -1200, osc2_level: 0.74, filter_drive: 0.47,
+      filter_cutoff_hz: 510, filter_env_attack_ms: 297, amp_attack_ms: 111, filter_env_amount_oct: 3.6,
+    }, hall(0.32, 0.86)),
+    sound('Fault Line Bass', 'A low sine drop with an FM crack and a long rumbling tail.', {
+      ...bass, ...fm, osc1_level: 0.32, osc2_level: 0.9, osc2_env_pitch_cents: 1920, fm_index: 1.8,
+      filter_env_decay_ms: 970, amp_decay_ms: 2700, amp_sustain: 0.11, amp_release_ms: 1530, filter_cutoff_hz: 820,
+    }, hall(0.18, 0.72)),
+    rhythm('X.xxX.x.', 4, 'March Strings', 'Short saw ensemble attacks with alternating accents.', {
+      ...keys, ...stack(2, 21), amp_attack_ms: 22, amp_release_ms: 184, filter_env_attack_ms: 31,
+      filter_env_decay_ms: 224, filter_cutoff_hz: 890,
+    }, hall(0.21, 0.79))),
+  ...bank('Cinematic', 'Sci-Fi', 'science fiction space',
+    sound('Radar Bell', 'An FM ping suspended in broad stereo repeats.', {
+      ...pluck, ...fm, fm_index: 1.08, osc2_transpose_cents: 1928, osc2_env_pitch_cents: -114,
+      amp_decay_ms: 1540, amp_release_ms: 930, filter_cutoff_hz: 2120, master_volume_db: 0,
+    }, echo(0.36, 0.63, 3), hall(0.31, 0.89)),
+    sound('Cryosleep Texture', 'Digital harmonics drift against a quiet high sine.', {
+      ...pad, ...sweep(4, 0.5, 0.16, 0.46), osc2_waveform: 3, osc2_transpose_cents: 1900, osc2_level: 0.21,
+      amp_attack_ms: 990, filter_cutoff_hz: 1450, filter_mode: 3, lfo_filter_oct: 1.63, master_volume_db: -5,
+    }, chorus(0.31, 0.11, 6), hall(0.46, 0.92)),
+    sound('Beacon Sweep Lead', 'A slow upward sync sweep with a wavering tail.', {
+      ...syncLead(2400, -2190), glide_ms: 220, filter_env_decay_ms: 1740, lfo_rate_hz: 2.9,
+      lfo_pitch_cents: 25, amp_attack_ms: 151, amp_release_ms: 890, filter_cutoff_hz: 940,
+    }, echo(0.31, 0.51, 2))),
+  ...bank('Cinematic', 'Horror', 'suspense dark eerie',
+    sound('Hallway Drone', 'A slow pulse cluster a semitone apart.', {
+      ...pad, ...pulse(0.4, 0.24, 0.32), osc2_transpose_cents: 100, osc2_detune_cents: -13,
+      filter_cutoff_hz: 413, filter_resonance: 0.39, lfo_filter_oct: 0.84, amp_release_ms: 3190,
+      master_volume_db: -12,
+    }, chorus(0.27, 0.39, 6), hall(0.41, 0.94)),
+    sound('The Attic Bell', 'A wavering metallic strike with an uneasy tritone.', {
+      ...pluck, ...fm, fm_index: 1.25, osc2_transpose_cents: 600, osc2_env_pitch_cents: -71,
+      filter_cutoff_hz: 1690, filter_env_decay_ms: 1600, amp_decay_ms: 3230, amp_release_ms: 2190,
+      lfo_rate_hz: 2.7, lfo_pitch_cents: 14,
+    }, hall(0.43, 0.89)),
+    sound('Cold Breath Texture', 'A slow, narrow noise band over a whispered vowel.', {
+      ...pad, ...sweep(2, 0.48, 0.29, 0.45), osc1_level: 0.26, osc2_level: 0, noise_level: 0.78,
+      filter_mode: 2, filter_cutoff_hz: 1210, filter_env_amount_oct: -1.26, lfo_filter_oct: 1.22,
+      master_volume_db: 3,
+    }, echo(0.19, 0.58, 4), hall(0.39, 0.87))),
+  ...bank('Cinematic', 'Fantasy', 'magic orchestral',
+    sound('Crystal Harp Pluck', 'A bright harmonic attack fading to a soft triangle.', {
+      ...pluck, ...sweep(3, 0.23, 0.25, 0.19), wt_position_filter_env: 0.57, osc2_waveform: 2,
+      amp_decay_ms: 2010, amp_release_ms: 1140, filter_cutoff_hz: 1730, filter_env_decay_ms: 617,
+      master_volume_db: -2,
+    }, hall(0.32, 0.86)),
+    sound('Mist Choir', 'Two moving vowels a fifth apart with a long release.', {
+      ...pad, ...sweep(2, 0.31, 0.13, 0.27), osc2_waveform: 4, osc2_wt_bank: 2, osc2_wt_position: 0.57,
+      osc2_transpose_cents: 700, amp_attack_ms: 788, amp_release_ms: 2760, filter_cutoff_hz: 2350,
+      master_volume_db: -5,
+    }, chorus(0.35, 0.36), hall(0.44, 0.92)),
+    sound('Willow Lead', 'A breathy sine and pulse blend with slow legato.', {
+      ...lead, osc1_waveform: 3, osc2_level: 0.2, osc2_pulse_width: 0.14, glide_ms: 99,
+      noise_level: 0.055, amp_attack_ms: 67, lfo_rate_hz: 4.8, lfo_pitch_cents: 12, filter_cutoff_hz: 1480,
+      master_volume_db: -3,
+    }, echo(0.15, 0.35, 3), hall(0.33))),
+  ...bank('Cinematic', 'Minimal Score', 'piano underscore drama',
+    sound('Felt Tines Keys', 'A soft sine pair with a short, muted hammer transient.', {
+      ...tines(1200, 0.61), noise_level: 0.026, osc2_env_pitch_cents: 89, filter_env_decay_ms: 92,
+      filter_cutoff_hz: 790, amp_attack_ms: 12, amp_decay_ms: 2510, amp_release_ms: 810,
+    }, hall(0.23, 0.68)),
+    sound('Trace Strings', 'A restrained ensemble that opens with velocity.', {
+      ...pad, ...stack(2, 14), filter_cutoff_hz: 820, filter_velocity_amount: 0.87, amp_attack_ms: 336,
+      filter_env_amount_oct: 1.6, lfo_rate_hz: 4.3, lfo_pitch_cents: 5,
+    }, chorus(0.24), hall(0.29, 0.82)),
+    rhythm('X..x.X.', 2, 'Seven Shadows Pluck', 'A low seven-step ostinato with a faint ticking attack.', {
+      ...pluck, osc1_waveform: 2, osc2_waveform: 3, osc2_transpose_cents: -1200, noise_level: 0.06,
+      filter_cutoff_hz: 643, amp_decay_ms: 1140, amp_release_ms: 330, filter_env_decay_ms: 260,
+      master_volume_db: -3,
+    }, echo(0.17, 0.38, 2), hall(0.16))),
 ];

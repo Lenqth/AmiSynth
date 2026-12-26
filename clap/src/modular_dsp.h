@@ -661,11 +661,18 @@ struct Engine {
             break;
         case Type::gatedClock: {
             const bool run = read(v, n, 0, v.key_down) > 0;
-            sig[0] = run && st.phase < p[2] ? 1 : 0;
-            sig[1] = run ? st.phase : 0;
+            if (!st.mode) { st.value = p[4]; st.mode = 1; }
+            const double span = st.ready ? 1 - st.value : 1 + st.value;
+            sig[1] = run ? st.phase / span : 0;
+            sig[0] = run && sig[1] < p[2] ? 1 : 0;
             sig[2] = run ? 0 : 1;
-            const double phase = st.phase + (p[3] != 0 ? host.bpm : p[0]) * p[1] / (60 * rate);
-            st.phase = run ? phase - std::floor(phase) : 0;
+            st.phase += (p[3] != 0 ? host.bpm : p[0]) * p[1] / (60 * rate);
+            if (!run) { st.phase = 0; st.mode = 0; st.ready = false; }
+            else if (st.phase >= span) {
+                st.phase -= span;
+                st.ready = !st.ready;
+                if (!st.ready) st.mode = 0;
+            }
             break;
         }
         case Type::beatGrid: {
@@ -898,6 +905,17 @@ struct Engine {
             sig[0] = st.value * p[2];
             break;
         }
+        case Type::drumMap:
+            for (size_t lane = 0; lane < 7; ++lane)
+                sig[lane] = v.held && v.key == p[lane] ? 1.0 : 0.0;
+            // A later closed hat on this channel chokes an open tail even after key-up.
+            if (v.key == p[4] && !st.ready) {
+                for (const auto &other : voices)
+                    if (other.active && other.channel == v.channel && other.age > v.age && other.key == p[3])
+                        st.ready = true;
+            }
+            sig[7] = st.ready ? 1.0 : 0.0;
+            break;
         case Type::drumVoice: sig[0] = sample_drum(v, n, st, p); break;
         case Type::ring: sig[0] = read(v, n, 0) * read(v, n, 1, 1) * p[0]; break;
         case Type::wavefolder: {

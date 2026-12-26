@@ -10,6 +10,12 @@ const banks = {
   Trance: ['Uplifting Trance', 'Psytrance', 'Progressive Trance', 'Hard Trance', 'Goa Trance'],
   'Drum & Bass': ['Liquid', 'Neurofunk', 'Jump Up', 'Jungle', 'Dancefloor'],
   Ambient: ['Dark Ambient', 'Space Ambient', 'Drone', 'Ambient Dub', 'Berlin School'],
+  'Hip Hop': ['Boom Bap', 'Trap', 'Drill', 'Lo-Fi', 'G-Funk'],
+  'UK Garage': ['2-Step', 'Speed Garage', 'Bassline', 'Future Garage', 'Dub Garage'],
+  Dubstep: ['Deep Dubstep', 'Brostep', 'Melodic Dubstep', 'Riddim', 'Tearout'],
+  Hardcore: ['Gabber', 'Happy Hardcore', 'Frenchcore', 'Hardstyle', 'Breakbeat Hardcore'],
+  Pop: ['City Pop', 'Electropop', 'Hyperpop', 'Dream Pop', 'Disco Pop'],
+  Cinematic: ['Trailer', 'Sci-Fi', 'Horror', 'Fantasy', 'Minimal Score'],
 };
 
 function render(patch, macro = -1) {
@@ -29,7 +35,8 @@ function render(patch, macro = -1) {
 for (const [genre, subgenres] of Object.entries(banks)) {
   test('Modular subgenres, preset recall and macro response: ' + genre, () => {
     const matches = searchModularPresets('synth', genre);
-    assert.ok(matches.filter(({ preset }) => !preset.subgenre).length >= 3);
+    if (['Synthwave', 'House', 'Techno', 'Trance', 'Drum & Bass', 'Ambient'].includes(genre))
+      assert.ok(matches.filter(({ preset }) => !preset.subgenre).length >= 3);
     for (const subgenre of subgenres) {
       const filtered = searchModularPresets('synth', genre, subgenre);
       assert.ok(filtered.length >= 3, subgenre);

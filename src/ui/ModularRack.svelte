@@ -52,6 +52,7 @@
   })).filter(group => group.presets.length));
   const currentOutsideFilter = $derived(presetIndex >= 0 && !presetMatches.some(item => item.index === presetIndex));
   const nodes = $derived(graph.nodes);
+  const drumMaps = $derived(nodes.filter(node => node.type === 'drumMap'));
   let modalId = $state('');
   let modeRows = $state([]);
   let modalEditor = $state();
@@ -702,7 +703,15 @@
     </form>
   {/if}
   <p class="muted selection" role="status">
-    {#if selected}Selected {selected.dir === 'out' ? 'output' : 'input'} {selected.id}.{selected.port.replace('param:', '')}. Choose {selected.dir === 'out' ? 'an input' : 'an output'}.{/if}
+    {#if selected}
+      Selected {selected.dir === 'out' ? 'output' : 'input'} {selected.id}.{selected.port.replace('param:', '')}. Choose {selected.dir === 'out' ? 'an input' : 'an output'}.
+    {:else if drumMaps.length}
+      {#each drumMaps as map}
+        <span>MIDI {map.id} · {Object.entries(map.params).map(([port, note]) => note + ' ' + port).join(' · ')}</span>
+      {/each}
+    {:else if MODULAR_PRESETS[presetIndex]?.description}
+      {MODULAR_PRESETS[presetIndex].description}
+    {/if}
   </p>
   <div class="rack-scroll" bind:this={viewport} bind:clientWidth={viewWidth} bind:clientHeight={viewHeight}>
     <div class="rack-zoom" style:width={stageWidth * zoom + 'px'} style:height={stageHeight * zoom + 'px'}>
