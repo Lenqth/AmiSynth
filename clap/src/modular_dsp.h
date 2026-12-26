@@ -1670,6 +1670,32 @@ struct Engine {
             sig[0] = input + (wet - input) * p[2];
             break;
         }
+        case Type::body: {
+            if (st.key[0] != p[0] || st.key[1] != p[1] || st.key[2] != p[2] || st.key[3] != p[3]) {
+                st.key = {p[0], p[1], p[2], p[3]};
+                for (size_t k = 0; k < kBodyModes; ++k) {
+                    const auto &mode = kBodies[size_t(p[0])][k];
+                    const double g = std::tan(kPi * std::min(0.45, mode[0] / (p[1] * rate)));
+                    const double loss = (0.5 + 1.5 * p[2]) / mode[1];
+                    const double tilt = 1 + (p[3] - 0.5) * (2.0 * k / (kBodyModes - 1) - 1) * 1.6;
+                    st.a1[k] = 1 / (1 + g * (g + loss));
+                    st.a2[k] = g;
+                    st.b[k] = mode[2] * loss * tilt;
+                }
+            }
+            // Parallel state-variable bandpasses with Q-independent peak gain.
+            const double x = read(v, n, 0);
+            double wet = 0;
+            for (size_t k = 0; k < kBodyModes; ++k) {
+                const double band = (st.y1[k] + st.a2[k] * (x - st.y2[k])) * st.a1[k];
+                st.y1[k] = 2 * band - st.y1[k];
+                st.y2[k] += 2 * st.a2[k] * band;
+                wet += band * st.b[k];
+            }
+            sig[1] = std::clamp(wet, -1e6, 1e6);
+            sig[0] = x + (wet - x) * p[4];
+            break;
+        }
         case Type::comb: {
             auto &line = v.lines[size_t(n.line)];
             const double delay = std::clamp(p[0] * rate / 1000, 1.0, double(kLineSamples - 2));
@@ -1684,18 +1710,41 @@ struct Engine {
         case Type::string: {
             auto &line = v.lines[size_t(n.line)];
             const bool gate = read(v, n, 1, 1) >= 0.5;
-            if (gate && !st.gate) {
-                // Pluck: fill the loop with noise, low-passed more for a darker tone.
-                const double c = 0.1 + 0.9 * p[2];
-                double f = 0;
-                for (auto &sample : line) { f += c * (white(st) - f); sample = float(f); }
-            }
-            st.gate = gate;
             const double hz = std::clamp(440 * std::pow(2.0, (read(v, n, 0, 69) - 69) / 12),
                 rate / double(kLineSamples - 4), rate * 0.45);
-            // The loop filter adds half a sample of delay.
-            const double y = line_read(line, st.write, std::max(1.0, rate / hz - 0.5));
             const double smooth = 0.5 * (1 - p[2]);
+            if (st.key[0] != hz || st.key[1] != p[2]) {
+                st.key[0] = hz;
+                st.key[1] = p[2];
+                const double w = 2 * kPi * hz / rate;
+                const double phase_delay = std::atan2(smooth * std::sin(w), 1 - smooth + smooth * std::cos(w)) / w;
+                st.a1[0] = rate / hz - phase_delay;
+            }
+            const double delay = st.a1[0];
+            if (gate && !st.gate) {
+                // Seed one cycle with a displaced string plus filtered pick noise.
+                const double velocity = std::clamp(read(v, n, 3, 1), 0.0, 1.0);
+                const double c = 0.1 + 0.9 * p[2] * velocity;
+                const int count = int(std::ceil(delay));
+                line.fill(0);
+                st.prev = 0;
+                double f = 0, mean = 0;
+                for (int k = 0; k < count; k++) {
+                    const double x = double(k) / count;
+                    const double shape = std::min(x / 0.2, (1 - x) / 0.8);
+                    f += c * (white(st) - f);
+                    const double sample = velocity * (0.36 * shape + 0.65 * f);
+                    line[(st.write - count + k) & kLineMask] = float(sample);
+                    mean += sample / count;
+                }
+                // Remove the random DC component before it circulates in the loop.
+                for (int k = 1; k <= count; k++) {
+                    auto &sample = line[(st.write - k) & kLineMask];
+                    sample = float(sample - mean);
+                }
+            }
+            st.gate = gate;
+            const double y = line_read(line, st.write, delay);
             const double filtered = (1 - smooth) * y + smooth * st.prev;
             st.prev = y;
             const double t60 = gate ? p[0] : std::min(p[0], p[1]);
@@ -2175,10 +2224,27 @@ struct Engine {
             st.env += (target - st.env) * lag(gate ? 0.015 : 0.008);
             const double hz = std::clamp(440 * std::pow(2.0, (read(v, n, 0, 69) - 69) / 12),
                 rate / (2 * (kLineSamples - 2)), rate * 0.2);
-            const double half_period = 0.5 * rate / hz;
+            // Both reflections invert, so the two round trips together last one period.
+            if (st.key[0] != hz || st.key[1] != p[3]) {
+                st.key[0] = hz;
+                st.key[1] = p[3];
+                const double w = 2 * kPi * hz / rate;
+                const double phase_delay = std::atan2(p[3] * std::sin(w), 1 - p[3] * std::cos(w)) / w;
+                st.a1[0] = rate / hz - phase_delay;
+            }
+            const double period = std::min(st.a1[0], (kLineSamples - 2) / (1 - p[2]));
+            const double bridge_delay = std::max(1.0, period * p[2]);
             auto &bridge = v.lines[size_t(n.line)], &nut = v.lines[size_t(n.line + 1)];
-            const double bridge_out = line_read(bridge, st.write, std::max(1.0, half_period * p[2]));
-            const double nut_out = line_read(nut, st.write, std::max(1.0, half_period * (1 - p[2])));
+            if (gate && !st.gate && target > 0) {
+                const double length = period - bridge_delay;
+                // Start the bow stroke with a smooth, bipolar pulse to discourage harmonic lock.
+                for (int k = 1; k <= length; k++) {
+                    const double x = 2 * k / length - 1;
+                    nut[(st.write - k) & kLineMask] = float(2 * target * x * (1 - x * x));
+                }
+            }
+            const double bridge_out = line_read(bridge, st.write, bridge_delay);
+            const double nut_out = line_read(nut, st.write, std::max(1.0, period - bridge_delay));
             st.prev += (bridge_out - st.prev) * (1 - p[3]);
             const double reflected_bridge = -0.95 * st.prev, reflected_nut = -0.995 * nut_out;
             const double relative = st.env - reflected_bridge - reflected_nut;

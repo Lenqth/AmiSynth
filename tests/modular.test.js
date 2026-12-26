@@ -416,6 +416,46 @@ test('a plucked string sounds at the played pitch, rings while held and stops af
   assert.ok(s.voices.every(v => !v.active), 'released string kept its voice');
 });
 
+function stringTone(name, key, velocity, rate = 48000) {
+  const s = {};
+  modular_init(s, rate);
+  modular_set_patch(s, MODULAR_PRESETS.find(p => p.name === name).patch());
+  modular_midi(s, 0x90, key, velocity);
+  return Float64Array.from({ length: rate / 2 }, () => {
+    modular_render(s);
+    return s.out_l;
+  });
+}
+
+test('bowed and plucked presets retain their intended fundamental', () => {
+  for (const [name, key, hz, rate] of [
+    ['Bow Grain', 69, 440, 48000],
+    ['Low Bow Cello', 57, 110, 48000],
+    ['Shivering Bow', 45, 110, 48000],
+    ['Plucked String', 81, 880, 44100],
+  ]) {
+    const audio = stringTone(name, key, 100, rate).subarray(rate / 10);
+    let real = 0, imag = 0, energy = 0;
+    for (let i = 0; i < audio.length; i++) {
+      const phase = 2 * Math.PI * hz * i / rate;
+      real += audio[i] * Math.cos(phase);
+      imag += audio[i] * Math.sin(phase);
+      energy += audio[i] ** 2;
+    }
+    const fraction = 2 * (real ** 2 + imag ** 2) / (audio.length * energy);
+    assert.ok(fraction > 0.01, `${name} at ${hz} Hz has fundamental energy fraction ${fraction}`);
+  }
+});
+
+test('Plucked String responds to velocity and keeps DC out of the sustain', () => {
+  const soft = stringTone('Plucked String', 69, 32);
+  const loud = stringTone('Plucked String', 69, 112);
+  const energy = audio => audio.reduce((sum, y) => sum + y * y, 0);
+  assert.ok(energy(loud) > 4 * energy(soft));
+  const tail = loud.subarray(4800);
+  assert.ok(Math.abs(tail.reduce((sum, y) => sum + y, 0) / tail.length) < 0.001);
+});
+
 test('a struck modal resonator rings on after note-off and then frees its voice', () => {
   const s = {};
   modular_init(s, 48000);
@@ -648,6 +688,48 @@ test('the Reed Pipe sustains the played pitch and finishes its release', () => {
   modular_midi(s, 0x80, 57, 0);
   for (let i = 0; i < 48000; i++) modular_render(s);
   assert.ok(s.voices.every(voice => !voice.active));
+});
+
+test('Body Resonance scales its fixed modes, damps the tail and preserves the dry signal', () => {
+  function response(rate, params) {
+    const s = {};
+    modular_init(s, rate);
+    modular_set_patch(s, {
+      nodes: [{ id: 'note', type: 'midi' }, { id: 'body', type: 'body', params }, { id: 'out', type: 'output' }],
+      cables: [
+        { from: 'note', port: 'gate', to: 'body', input: 'in' },
+        { from: 'body', port: 'wet', to: 'out', input: 'audio' },
+      ],
+    });
+    modular_midi(s, 0x90, 60, 100);
+    return Float64Array.from({ length: rate / 2 }, () => {
+      modular_render(s);
+      const { wet, out } = s.voices[0].signals[1];
+      assert.ok(Number.isFinite(wet));
+      assert.ok(Math.abs(out - (params.mix === 0 ? 1 : wet)) < 1e-12);
+      return wet;
+    });
+  }
+  for (const rate of [8000, 48000]) {
+    const normal = response(rate, { size: 1, damping: 0, mix: 0 });
+    const large = response(rate, { size: 2, damping: 0, mix: 1 });
+    const damped = response(rate, { size: 1, damping: 1, mix: 1 });
+    const tail = a => a.subarray(rate / 8).reduce((e, y) => e + y * y, 0);
+    assert.ok(tail(normal) > 10 * tail(damped));
+    // Measure the step response at the air mode, then at half its frequency.
+    function magnitude(a, hz) {
+      let x = 0, y = 0;
+      for (let i = 0; i < a.length; i++) {
+        const w = 2 * Math.PI * i * hz / rate;
+        x += a[i] * Math.cos(w);
+        y += a[i] * Math.sin(w);
+      }
+      return Math.hypot(x, y);
+    }
+    assert.ok(magnitude(normal, 102) > 3 * magnitude(normal, 51));
+    assert.ok(magnitude(large, 51) > 3 * magnitude(normal, 51));
+    response(rate, { model: 2, size: 0.5, damping: 0, tone: 1, mix: 1 });
+  }
 });
 
 test('a Drum Voice rings after its trigger falls and a choke input cuts its tail', () => {
