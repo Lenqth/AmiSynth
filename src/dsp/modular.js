@@ -95,7 +95,7 @@ export const MODULAR_TYPES = Object.freeze({
       tune: { min: -1200, max: 1200, default: 0, step: 1 },
     } },
   string: { label: 'Pluck String', category: 'Physical', keywords: 'karplus strong guitar harp pluck physical model delay',
-    inputs: ['pitch', 'gate', 'excite'], outputs: ['out'], params: {
+    inputs: ['pitch', 'gate', 'excite', 'velocity'], outputs: ['out'], params: {
       decay: { min: 0.05, max: 10, default: 1.5, step: 0.01 },
       release: { min: 0.01, max: 10, default: 0.3, step: 0.01 },
       brightness: { min: 0, max: 1, default: 0.6, step: 0.01 },
@@ -268,7 +268,7 @@ export const MODULAR_TYPES = Object.freeze({
   cv: { label: 'CV Scale / Offset', category: 'Utilities', keywords: 'attenuator offset scale bias',
     inputs: ['in'], outputs: ['out'], params: {
       scale: { min: -8, max: 8, default: 1, step: 0.01 },
-      offset: { min: -8, max: 8, default: 0, step: 0.01 },
+      offset: { min: -12, max: 12, default: 0, step: 0.01 },
     } },
   delay: { label: 'Unit Delay', category: 'Utilities', keywords: 'feedback one sample z-1',
     inputs: ['in'], outputs: ['out'], params: {} },
@@ -836,7 +836,7 @@ function physicalPresets() {
     { name: 'Plucked String', patch: () => make({
       string: ['string', { decay: 3, release: 0.25, brightness: 0.65, level: 0.7 }],
       body: ['vcf', { cutoff: 5000, resonance: 0.1 }],
-    }, 'note.pitch > string.pitch', 'note.gate > string.gate', 'string.out > body.audio', 'body.out > out.audio') },
+    }, 'note.pitch > string.pitch', 'note.gate > string.gate', 'note.velocity > string.velocity', 'string.out > body.audio', 'body.out > out.audio') },
     { name: 'Marimba', patch: () => make({
       bar: ['modal', { material: 0, decay: 0.9, release: 0.6, brightness: 0.35, level: 0.7 }],
     }, 'note.pitch > bar.pitch', 'note.gate > bar.gate', 'bar.out > out.audio') },
@@ -1851,18 +1851,37 @@ function sampleNode(s, v, i) {
       const line = v.lines[n.line];
       const gate = read(v, n, 'gate', 1) >= 0.5;
       const brightness = parameter(v, n, 'brightness');
-      if (gate && !st.lastGate) {
-        // Pluck: fill the loop with noise, low-passed more for a darker tone.
-        const c = 0.1 + 0.9 * brightness;
-        let f = 0;
-        for (let k = 0; k < MODULAR_LINE_SAMPLES; k++) { f += c * (white(st) - f); line[k] = f; }
-      }
-      st.lastGate = gate;
       const hz = clamp(440 * Math.pow(2, (read(v, n, 'pitch', 69) - 69) / 12),
         s.sampleRate / (MODULAR_LINE_SAMPLES - 4), s.sampleRate * 0.45);
-      // The loop filter adds half a sample of delay.
-      const y = lineRead(line, st.write, Math.max(1, s.sampleRate / hz - 0.5));
       const smooth = 0.5 * (1 - brightness);
+      if (st.key[0] !== hz || st.key[1] !== brightness) {
+        st.key[0] = hz; st.key[1] = brightness;
+        const w = TAU * hz / s.sampleRate;
+        const phaseDelay = Math.atan2(smooth * Math.sin(w), 1 - smooth + smooth * Math.cos(w)) / w;
+        st.a1[0] = s.sampleRate / hz - phaseDelay;
+      }
+      const delay = st.a1[0];
+      if (gate && !st.lastGate) {
+        // Seed one cycle with a displaced string plus filtered pick noise.
+        const velocity = clamp(read(v, n, 'velocity', 1), 0, 1);
+        const c = 0.1 + 0.9 * brightness * velocity;
+        const count = Math.ceil(delay);
+        line.fill(0);
+        st.prev = 0;
+        let f = 0, mean = 0;
+        for (let k = 0; k < count; k++) {
+          const x = k / count;
+          const shape = Math.min(x / 0.2, (1 - x) / 0.8);
+          f += c * (white(st) - f);
+          const sample = velocity * (0.36 * shape + 0.65 * f);
+          line[(st.write - count + k) & MASK] = sample;
+          mean += sample / count;
+        }
+        // Remove the random DC component before it circulates in the loop.
+        for (let k = 1; k <= count; k++) line[(st.write - k) & MASK] -= mean;
+      }
+      st.lastGate = gate;
+      const y = lineRead(line, st.write, delay);
       const filtered = (1 - smooth) * y + smooth * st.prev;
       st.prev = y;
       const decay = parameter(v, n, 'decay');
@@ -1880,11 +1899,27 @@ function sampleNode(s, v, i) {
       st.env += (target - st.env) * (1 - Math.exp(-1 / (s.sampleRate * (gate ? 0.015 : 0.008))));
       const hz = clamp(440 * Math.pow(2, (read(v, n, 'pitch', 69) - 69) / 12),
         s.sampleRate / (2 * (MODULAR_LINE_SAMPLES - 2)), s.sampleRate * 0.2);
-      const halfPeriod = 0.5 * s.sampleRate / hz;
       const position = parameter(v, n, 'position'), damping = parameter(v, n, 'damping');
+      // Both reflections invert, so the two round trips together last one period.
+      if (st.key[0] !== hz || st.key[1] !== damping) {
+        st.key[0] = hz; st.key[1] = damping;
+        const w = TAU * hz / s.sampleRate;
+        const phaseDelay = Math.atan2(damping * Math.sin(w), 1 - damping * Math.cos(w)) / w;
+        st.a1[0] = s.sampleRate / hz - phaseDelay;
+      }
+      const period = Math.min(st.a1[0], (MODULAR_LINE_SAMPLES - 2) / (1 - position));
+      const bridgeDelay = Math.max(1, period * position);
       const bridge = v.lines[n.line], nut = v.lines[n.line + 1];
-      const bridgeOut = lineRead(bridge, st.write, Math.max(1, halfPeriod * position));
-      const nutOut = lineRead(nut, st.write, Math.max(1, halfPeriod * (1 - position)));
+      if (gate && !st.lastGate && target > 0) {
+        const length = period - bridgeDelay;
+        // Start the bow stroke with a smooth, bipolar pulse to discourage harmonic lock.
+        for (let k = 1; k <= length; k++) {
+          const x = 2 * k / length - 1;
+          nut[(st.write - k) & MASK] = 2 * target * x * (1 - x * x);
+        }
+      }
+      const bridgeOut = lineRead(bridge, st.write, bridgeDelay);
+      const nutOut = lineRead(nut, st.write, Math.max(1, period - bridgeDelay));
       st.prev += (bridgeOut - st.prev) * (1 - damping);
       const reflectedBridge = -0.95 * st.prev, reflectedNut = -0.995 * nutOut;
       const relative = st.env - reflectedBridge - reflectedNut;

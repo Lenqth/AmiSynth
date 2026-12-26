@@ -416,6 +416,46 @@ test('a plucked string sounds at the played pitch, rings while held and stops af
   assert.ok(s.voices.every(v => !v.active), 'released string kept its voice');
 });
 
+function stringTone(name, key, velocity, rate = 48000) {
+  const s = {};
+  modular_init(s, rate);
+  modular_set_patch(s, MODULAR_PRESETS.find(p => p.name === name).patch());
+  modular_midi(s, 0x90, key, velocity);
+  return Float64Array.from({ length: rate / 2 }, () => {
+    modular_render(s);
+    return s.out_l;
+  });
+}
+
+test('bowed and plucked presets retain their intended fundamental', () => {
+  for (const [name, key, hz, rate] of [
+    ['Bow Grain', 69, 440, 48000],
+    ['Low Bow Cello', 57, 110, 48000],
+    ['Shivering Bow', 45, 110, 48000],
+    ['Plucked String', 81, 880, 44100],
+  ]) {
+    const audio = stringTone(name, key, 100, rate).subarray(rate / 10);
+    let real = 0, imag = 0, energy = 0;
+    for (let i = 0; i < audio.length; i++) {
+      const phase = 2 * Math.PI * hz * i / rate;
+      real += audio[i] * Math.cos(phase);
+      imag += audio[i] * Math.sin(phase);
+      energy += audio[i] ** 2;
+    }
+    const fraction = 2 * (real ** 2 + imag ** 2) / (audio.length * energy);
+    assert.ok(fraction > 0.01, `${name} at ${hz} Hz has fundamental energy fraction ${fraction}`);
+  }
+});
+
+test('Plucked String responds to velocity and keeps DC out of the sustain', () => {
+  const soft = stringTone('Plucked String', 69, 32);
+  const loud = stringTone('Plucked String', 69, 112);
+  const energy = audio => audio.reduce((sum, y) => sum + y * y, 0);
+  assert.ok(energy(loud) > 4 * energy(soft));
+  const tail = loud.subarray(4800);
+  assert.ok(Math.abs(tail.reduce((sum, y) => sum + y, 0) / tail.length) < 0.001);
+});
+
 test('a struck modal resonator rings on after note-off and then frees its voice', () => {
   const s = {};
   modular_init(s, 48000);
