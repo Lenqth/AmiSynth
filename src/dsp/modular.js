@@ -20,6 +20,18 @@ export const MODULAR_LINES = 4;
 export const MODULAR_LINE_SAMPLES = 4096;
 export const MODULAR_MODES = 8;
 export const MODULAR_MATERIALS = MATERIALS;
+// Designed voicings, not measurements. Each row is [Hz at size 1, Q, relative gain].
+export const MODULAR_BODIES = [
+  { name: 'Soundboard', modes: [
+    [102, 9, 1.3], [194, 12, 1.6], [315, 8, 1.15], [515, 6, 1], [970, 4, 0.78], [2180, 3, 0.6],
+  ] },
+  { name: 'Fiddle', modes: [
+    [275, 11, 1.1], [450, 10, 1.4], [545, 9, 1.3], [1080, 5, 0.95], [2420, 4, 1.1], [3180, 4, 0.8],
+  ] },
+  { name: 'Drum shell', modes: [
+    [155, 7, 1.5], [365, 8, 1.2], [650, 6, 1.1], [1200, 5, 1], [2010, 4, 0.85], [4050, 3, 0.65],
+  ] },
+];
 export const MODULAR_MODAL_FIELDS = {
   ratio: { label: 'Frequency ratio', min: 0.125, max: 128 },
   gain: { label: 'Gain', min: 0, max: 1 },
@@ -127,6 +139,14 @@ export const MODULAR_TYPES = Object.freeze({
       attack: { min: 0.005, max: 0.4, default: 0.045, step: 0.001 },
       noise: { min: 0, max: 1, default: 0.16, step: 0.01 },
       level: { min: 0, max: 1, default: 0.62, step: 0.01 },
+    } },
+  body: { label: 'Body Resonance', category: 'Physical', keywords: 'soundboard violin fiddle guitar drum shell acoustic body resonance cavity wood',
+    inputs: ['in'], outputs: ['out', 'wet'], params: {
+      model: { min: 0, max: MODULAR_BODIES.length - 1, default: 0, step: 1, choices: MODULAR_BODIES.map(b => b.name) },
+      size: { min: 0.5, max: 2, default: 1, step: 0.01 },
+      damping: { min: 0, max: 1, default: 0.45, step: 0.01 },
+      tone: { min: 0, max: 1, default: 0.5, step: 0.01 },
+      mix: { min: 0, max: 1, default: 0.55, step: 0.01 },
     } },
   lfo: { label: 'LFO', category: 'Modulation', keywords: 'low frequency oscillator vibrato tremolo wobble',
     inputs: [], outputs: ['out'], params: {
@@ -681,6 +701,22 @@ const FACTORY_PATCHES = [
   ...MODULAR_SYNTH_PORTS,
 ];
 
+// Append the body demonstrations so existing factory indices stay stable.
+FACTORY_PATCHES.push(
+  { name: 'Cedar Pluck', category: 'Strings', tags: 'acoustic guitar soundboard wooden body',
+    description: 'Velocity-sensitive pluck through a cedar-like soundboard. Body blends in the resonances.',
+    patch: () => bodyPreset('string', { decay: 3.8, release: 0.38, brightness: 0.42, level: 0.72 },
+      { model: 0, size: 1.05, damping: 0.48, tone: 0.42 }) },
+  { name: 'Chamber Bow', category: 'Strings', tags: 'fiddle violin bow bridge wood',
+    description: 'Bowed string with a bright bridge peak. Use Body to hear the contribution of the fiddle.',
+    patch: () => bodyPreset('bowed', { speed: 0.35, position: 0.16, damping: 0.36, level: 0.45 },
+      { model: 1, damping: 0.55, tone: 0.44 }) },
+  { name: 'Maple Tom', category: 'Percussion', tags: 'drum tom shell body acoustic wood',
+    description: 'A tom with a deep wooden shell. Body blends in the shell modes.',
+    patch: () => bodyPreset('drumVoice', { sound: 5, tune: 2, decay: 0.46, tone: 0.38, level: 0.64 },
+      { model: 2, size: 1.18, damping: 0.38, tone: 0.35 }) },
+);
+
 const MANUAL_CATEGORIES = {
   Basic: ['Subtractive', 'Macro Morph'],
   Bass: ['Feedback Bass', 'Digital Pulse'],
@@ -708,6 +744,28 @@ export function searchModularPresets(query, category = '') {
     const text = searchWords([preset.name, preset.category, preset.source, preset.description, preset.tags].join(' '));
     return words.every(word => text.some(token => token.startsWith(word))) ? [{ preset, index }] : [];
   });
+}
+
+function bodyPreset(type, source, body) {
+  const drum = type === 'drumVoice';
+  return {
+    macros: [0.6], macroNames: ['Body'],
+    nodes: [
+      { id: 'note', type: 'midi', position: { x: 22, y: 22 } },
+      { id: 'source', type, params: source, position: { x: 296, y: 22 } },
+      { id: 'body', type: 'body', params: body, position: { x: 570, y: 22 } },
+      { id: 'mix', type: 'macro', position: { x: 570, y: 610 } },
+      { id: 'out', type: 'output', position: { x: 844, y: 22 } },
+    ],
+    cables: [
+      { from: 'note', port: 'gate', to: 'source', input: drum ? 'trigger' : 'gate' },
+      ...(!drum ? [{ from: 'note', port: 'pitch', to: 'source', input: 'pitch' }] : []),
+      { from: 'source', port: 'out', to: 'body', input: 'in' },
+      { from: 'mix', port: 'out', to: 'body', input: 'param:mix' },
+      { from: 'note', port: 'velocity', to: 'source', input: type === 'bowed' ? 'bow' : 'velocity' },
+      { from: 'body', port: 'out', to: 'out', input: 'audio' },
+    ],
+  };
 }
 
 // The dry string goes straight out; the echo and reverb run once on all voices together.
@@ -1832,6 +1890,35 @@ function sampleNode(s, v, i) {
       const period = x + 1 - 4 * Math.floor((x + 1) / 4);
       const wet = parameter(v, n, 'shape') ? Math.tanh(x) : 1 - Math.abs(period - 2);
       sig.out = input + (wet - input) * parameter(v, n, 'mix');
+      break;
+    }
+    case 'body': {
+      const model = parameter(v, n, 'model'), size = parameter(v, n, 'size');
+      const damping = parameter(v, n, 'damping'), tone = parameter(v, n, 'tone');
+      const modes = MODULAR_BODIES[model].modes;
+      if (st.key[0] !== model || st.key[1] !== size || st.key[2] !== damping || st.key[3] !== tone) {
+        st.key[0] = model; st.key[1] = size; st.key[2] = damping; st.key[3] = tone;
+        for (let k = 0; k < modes.length; k++) {
+          const mode = modes[k];
+          const g = Math.tan(Math.PI * Math.min(0.45, mode[0] / (size * s.sampleRate)));
+          const loss = (0.5 + 1.5 * damping) / mode[1];
+          const tilt = 1 + (tone - 0.5) * (2 * k / (modes.length - 1) - 1) * 1.6;
+          st.a1[k] = 1 / (1 + g * (g + loss));
+          st.a2[k] = g;
+          st.b[k] = mode[2] * loss * tilt;
+        }
+      }
+      // Parallel state-variable bandpasses. Scaling by loss keeps the peak gain independent of Q.
+      const x = read(v, n, 'in');
+      let wet = 0;
+      for (let k = 0; k < modes.length; k++) {
+        const band = (st.y1[k] + st.a2[k] * (x - st.y2[k])) * st.a1[k];
+        st.y1[k] = 2 * band - st.y1[k];
+        st.y2[k] += 2 * st.a2[k] * band;
+        wet += band * st.b[k];
+      }
+      sig.wet = clamp(wet, -1e6, 1e6);
+      sig.out = x + (wet - x) * parameter(v, n, 'mix');
       break;
     }
     case 'comb': {

@@ -651,6 +651,48 @@ test('the Reed Pipe sustains the played pitch and finishes its release', () => {
   assert.ok(s.voices.every(voice => !voice.active));
 });
 
+test('Body Resonance scales its fixed modes, damps the tail and preserves the dry signal', () => {
+  function response(rate, params) {
+    const s = {};
+    modular_init(s, rate);
+    modular_set_patch(s, {
+      nodes: [{ id: 'note', type: 'midi' }, { id: 'body', type: 'body', params }, { id: 'out', type: 'output' }],
+      cables: [
+        { from: 'note', port: 'gate', to: 'body', input: 'in' },
+        { from: 'body', port: 'wet', to: 'out', input: 'audio' },
+      ],
+    });
+    modular_midi(s, 0x90, 60, 100);
+    return Float64Array.from({ length: rate / 2 }, () => {
+      modular_render(s);
+      const { wet, out } = s.voices[0].signals[1];
+      assert.ok(Number.isFinite(wet));
+      assert.ok(Math.abs(out - (params.mix === 0 ? 1 : wet)) < 1e-12);
+      return wet;
+    });
+  }
+  for (const rate of [8000, 48000]) {
+    const normal = response(rate, { size: 1, damping: 0, mix: 0 });
+    const large = response(rate, { size: 2, damping: 0, mix: 1 });
+    const damped = response(rate, { size: 1, damping: 1, mix: 1 });
+    const tail = a => a.subarray(rate / 8).reduce((e, y) => e + y * y, 0);
+    assert.ok(tail(normal) > 10 * tail(damped));
+    // Measure the step response at the air mode, then at half its frequency.
+    function magnitude(a, hz) {
+      let x = 0, y = 0;
+      for (let i = 0; i < a.length; i++) {
+        const w = 2 * Math.PI * i * hz / rate;
+        x += a[i] * Math.cos(w);
+        y += a[i] * Math.sin(w);
+      }
+      return Math.hypot(x, y);
+    }
+    assert.ok(magnitude(normal, 102) > 3 * magnitude(normal, 51));
+    assert.ok(magnitude(large, 51) > 3 * magnitude(normal, 51));
+    response(rate, { model: 2, size: 0.5, damping: 0, tone: 1, mix: 1 });
+  }
+});
+
 test('a Drum Voice rings after its trigger falls and a choke input cuts its tail', () => {
   const patch = {
     nodes: [
