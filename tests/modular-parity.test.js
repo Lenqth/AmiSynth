@@ -60,6 +60,18 @@ const PATCHES = {
     { from: 'sync', port: 'out', to: 'table', input: 'pm' },
     { from: 'table', port: 'out', to: 'out', input: 'audio' },
   ]),
+  'Body Resonance with modulated size and isolated wet signal': voice([
+    { id: 'noise', type: 'noise' },
+    { id: 'body', type: 'body', params: { model: 2, tone: 0.25, mix: 0.2 } },
+    { id: 'lfo', type: 'lfo', params: { rate: 4 } },
+    { id: 'size', type: 'cv', params: { scale: 0.6, offset: 1.2 } },
+  ], [
+    { from: 'lfo', port: 'out', to: 'size', input: 'in' },
+    { from: 'size', port: 'out', to: 'body', input: 'param:size' },
+    { from: 'noise', port: 'out', to: 'body', input: 'in' },
+    { from: 'body', port: 'out', to: 'out', input: 'audio' },
+    { from: 'body', port: 'wet', to: 'out', input: 'right' },
+  ]),
   'looping function generator and end-of-cycle pulse': voice([
     { id: 'fn', type: 'functionGen', params: { rise: 0.003, fall: 0.01, curve: 0.3, loop: 1 } },
     { id: 'sum', type: 'mix' },
@@ -182,6 +194,15 @@ const PATCHES = {
     { from: 'follow', port: 'out', to: 'duck', input: 'gain' },
     { from: 'duck', port: 'out', to: 'out', input: 'audio' },
   ]),
+  'bow contact noise and slip outputs': voice([
+    { id: 'bow', type: 'bowed', params: { rosin: 0.63, pressure: 3.4 } },
+  ], [
+    { from: 'note', port: 'pitch', to: 'bow', input: 'pitch' },
+    { from: 'note', port: 'gate', to: 'bow', input: 'gate' },
+    { from: 'note', port: 'velocity', to: 'bow', input: 'bow' },
+    { from: 'bow', port: 'grain', to: 'out', input: 'audio' },
+    { from: 'bow', port: 'slip', to: 'out', input: 'right' },
+  ]),
   'plucked string and struck modal bar': voice([
     { id: 'string', type: 'string', params: { decay: 2, release: 0.15, brightness: 0.7 } },
     { id: 'bar', type: 'modal', params: { material: 4, decay: 1.5, release: 0.3, brightness: 0.4 } },
@@ -263,6 +284,25 @@ PATCHES['Beat Grid exercises four output lanes and columns beyond eight'] = fast
 
 // Controllers sent during the parity notes, per patch name.
 const MIDI = {};
+const RINGING = 'modal pitch bends and unpatched string and modal gates under sustain';
+PATCHES[RINGING] = voice([
+  { id: 'metal', type: 'modal', params: { material: 4, decay: 2, release: 0.08 } },
+  { id: 'pluck', type: 'string', params: { decay: 2, release: 0.05 } },
+], [
+  { from: 'note', port: 'pitch', to: 'metal', input: 'pitch' },
+  { from: 'metal', port: 'out', to: 'out', input: 'audio' },
+  { from: 'pluck', port: 'out', to: 'out', input: 'right' },
+]);
+PATCHES[RINGING].nodes[0].params = { bendRange: 48 };
+MIDI[RINGING] = [
+  { at: 109, data: [0xe0, 0, 0] },
+  { at: 1500, data: [0xe0, 0, 96] },
+  { at: 3000, data: [0xe0, 0, 64] },
+  { at: 6200, data: [0xb0, 64, 127] },
+  { at: 11000, data: [0xb0, 64, 0] },
+  { at: 13000, data: [0xb0, 64, 127] },
+  { at: 16000, data: [0xb0, 121, 0] },
+];
 const performance = voice([
   { id: 'osc', type: 'vco', params: { wave: 1 } },
   { id: 'filter', type: 'vcf', params: { cutoff: 300, resonance: 0.4 } },

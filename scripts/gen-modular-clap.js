@@ -5,7 +5,7 @@ import { BEAT_GRID_MAX_STEPS } from '../src/dsp/modular.js';
 import { BRASS_MIN_DRIVE, BRASS_MULTS, BRASS_NOTE0, BRASS_SHARP, MODULAR_BRASS, MODULAR_AMP_TYPES, MODULAR_WIND, MODULAR_ECHO_BEATS, MODULAR_ECHO_SECONDS, MODULAR_FX_MEMORY, MODULAR_FX_SLOTS, MODULAR_LFO_BEATS, MODULAR_ARP_BEATS, MODULAR_ARP_CHORD_MS, MODULAR_DRUM_FIELDS, MODULAR_DRUM_FIRST, MODULAR_DRUM_HITS, MODULAR_DRUM_LAST, MODULAR_TRIANGLE, MODULAR_ORGAN, MODULAR_PIANO, MODULAR_REVERB_ALLPASSES, MODULAR_REVERB_COMBS, MODULAR_REVERB_SPREAD } from '../src/dsp/modular.js';
 import { MODULAR_DRUM_DECAY, MODULAR_DRUM_PITCH } from '../src/dsp/modular.js';
 import {
-  MODULAR_LINE_SAMPLES, MODULAR_LINES, MODULAR_MACROS, MODULAR_MATERIALS, MODULAR_MAX_INPUTS, MODULAR_MAX_OUTPUTS,
+  MODULAR_BODIES, MODULAR_LINE_SAMPLES, MODULAR_LINES, MODULAR_MACROS, MODULAR_MATERIALS, MODULAR_MAX_INPUTS, MODULAR_MAX_OUTPUTS,
   MODULAR_MAX_PARAMS, MODULAR_MODAL_FIELDS, MODULAR_MODES, MODULAR_PATCH_BYTES, MODULAR_POSITION_MAX, MODULAR_PRESETS, MODULAR_TYPES,
 } from '../src/dsp/modular.js';
 import { gmModularPreset } from '../src/presets/modular.js';
@@ -24,6 +24,11 @@ const specs = Object.entries(MODULAR_TYPES).map(([type, spec]) => {
 const materials = MODULAR_MATERIALS.map(m => {
   if (m.ratios.length !== MODULAR_MODES || m.gains.length !== MODULAR_MODES) throw new Error(`Material ${m.name} needs ${MODULAR_MODES} modes`);
   return `    {{${m.ratios.join(', ')}}, {${m.gains.join(', ')}}}, // ${m.name}`;
+});
+const bodyModes = MODULAR_BODIES[0].modes.length;
+const bodies = MODULAR_BODIES.map(body => {
+  if (body.modes.length !== bodyModes || bodyModes > MODULAR_MODES) throw new Error('Invalid body mode count');
+  return '    {' + body.modes.map(list).join(', ') + '}, // ' + body.name;
 });
 // GM program change: the factory patch index for each program, and for each program on channel 10.
 const presetIndex = name => {
@@ -58,6 +63,10 @@ ${specs.join('\n')}
 };
 const Material kMaterials[] = {
 ${materials.join('\n')}
+};
+constexpr size_t kBodyModes = ${bodyModes};
+constexpr double kBodies[][kBodyModes][3] = {
+${bodies.join('\n')}
 };
 const Preset kPresets[] = {
 ${presets.join('\n')}

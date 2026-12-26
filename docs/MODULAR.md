@@ -56,8 +56,9 @@ Type an exact value next to a numeric slider or macro. Press Enter or leave the 
 | Slew / Glide, Envelope Follower | One-pole smoothing with separate rise and fall times; the follower smooths the input's magnitude. |
 | Multiply / Ring | `a × b × level`; an unpatched **b** is 1. |
 | Wavefolder / Shaper | **Drive** amplifies the signal before **bias** shifts it. **Fold** reflects it at ±1, while **Soft clip** saturates it smoothly. **Mix** blends the result with the input. |
-| Bowed String | Two string sections and a nonlinear bow contact sustain a note while **gate** is high. Patch velocity or CV into **bow** to scale the bow speed. **Pressure**, **position**, and **damping** change the response. It rings after note-off and uses two of the four available delay lines. Try **Bow Grain**. |
+| Bowed String | Two string sections and a nonlinear bow contact sustain a note while **gate** is high. Patch velocity or CV into **bow** to scale the bow speed. **Pressure**, **position**, and **damping** change the response. It rings after note-off and uses two of the four available delay lines. The loop compensates for bridge damping. **Bow Grain** follows the key and **Low Bow Cello** plays an octave below using the CV offset of −12. |
 | Reed Pipe | A clarinet-style reed and bore sustain a tone while **gate** is high. **Pitch** tunes the bore; **breath** scales **pressure** from 0 to 1. **Embouchure** changes the reed stiffness. The module uses one of the four delay lines. Try **Velvet Reed** and its **Breath** macro. |
+| Body Resonance | Feed a string, drum or other voice into **in**. Choose Soundboard, Fiddle or Drum shell. **Size** divides the six resonant frequencies, **damping** shortens their ringing, **tone** tilts their balance from low to high, and **mix** blends them into **out**. **Wet** always carries the resonances alone. |
 | Comb / Delay Line | Delay of 0.05–40 ms with damped feedback and a dry/wet mix. |
 | Pluck String | Karplus-Strong string: a rising **gate** plucks it at **pitch**; **excite** adds input to the loop. **decay** is the time to −60 dB while held, **release** after. |
 | Physical String | The Physical instrument's String model. A rising **gate** fills the loop with a noise burst (**Pluck**) or a smooth pulse (**Strike**), combed at the **pick** position and brightened by **velocity**. **decay** is the time to −60 dB while held, **release** after, and **damping** darkens each round trip. **sawari** adds the buzzing jawari bridge of a sitar or shamisen, **plectrum** blends the noise burst towards the shape a plectrum releases, and **body** adds a skin or body resonance struck by the plectrum (**hardness**, **contact**). |
@@ -76,6 +77,7 @@ Type an exact value next to a numeric slider or macro. Press Enter or leave the 
 | Sympathetic Strings | A patch effect: the Physical instrument's sympathetic strings, 24 resonators a semitone apart from **root** (a MIDI note) that ring on with the sum of the voices for about **decay** seconds, alternately panned left and right, added at **mix**. |
 | Rotary Speaker | A patch effect: the Physical instrument's rotary speaker. An 800 Hz crossover sends the treble through a spinning horn (Doppler and level) and the bass through a drum; **speed** Slow or Fast, and the mod wheel past half on any channel switches Slow to Fast. The rotors speed up and slow down gradually. **mix** blends it with the dry sound. |
 | Reverb | A Freeverb-style room: **size** sets the decay, **damping** the high-frequency loss, and **width** the stereo spread of the reverb. **Mix** blends it with the input. |
+| Unpatched gates | Pluck String and Modal Resonator follow the held note, including the sustain pedal, when **gate** has no cable. Connect a gate to control strikes and release independently. Modal pitch changes preserve the energy of ringing modes within the supported frequency band. |
 | Delay lines | Strings and comb filters share four preallocated lines per voice, so a patch can use four of them. A released voice stays alive while an ADSR, function generator, string or modal resonator is still active, up to the voice tail limit. |
 
 ### Patch effect presets
@@ -181,6 +183,14 @@ Developer checks: `tests/modular-parity.test.js` renders every module and factor
 `clap.state` stores the complete versioned JSON patch and current macro values. Existing Web patches with no version field are treated as version 1. Invalid or oversized loads leave the current patch intact. Patch compilation runs on the main thread, then publishes the result for the next audio block. Note events and macro automation apply at their sample offsets. The processing callback uses preallocated voice and graph storage.
 
 ## Current limits
+
+**Plucked String** connects MIDI velocity to **Pluck String**. Its optional **velocity** input (0–1, default 1) sets the strength and brightness of the initial pluck. The loop compensates for the brightness filter’s delay.
+
+**Cedar Pluck**, **Chamber Bow** and **Maple Tom** demonstrate Body Resonance. Turn the **Body** macro down to hear the source alone. The three profiles are designed voicings with fixed resonances independent of the key. This per-voice filter uses no delay lines and follows the lifetime of its source. Set the source release long enough to hear the decay.
+
+In **Cedar Pluck**, move **Pick** between notes to move the pick from near the bridge to the centre. At the centre, even harmonics are suppressed. **Noise** controls the random component independently of the displacement. **Pluck String** samples **pickPosition** and **pickNoise** at each rising gate. A position of zero retains the original attack with no cancellation filter.
+
+In **Chamber Bow**, raise **Rosin** during a held note to bring out the bow hair. **Bowed String** adds filtered noise in proportion to bow speed and slip. **grain** carries this noise alone before **level**, while **slip** is a 0–1 control signal, zero at rest or while sticking. Patch **slip** through Slew to smooth it before modulating a filter.
 
 The factory rhythm patches use Gated Clock and a single legato voice. Hold any key to play **Patch Beat**, **Choked Hats**, **Clap and Toms**, **Clockwork Plucks**, or **Four Lane Beat**. Overlapping notes keep the pattern running. Releasing all keys stops new hits and lets existing tails decay. The next key starts from step 1. In **Four Lane Beat**, try clicking the Beat Grid cells to change which pulses reach the kick, snare, closed hat and open hat.
 

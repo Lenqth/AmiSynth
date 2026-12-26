@@ -21,6 +21,18 @@ export const MODULAR_LINES = 4;
 export const MODULAR_LINE_SAMPLES = 4096;
 export const MODULAR_MODES = 8;
 export const MODULAR_MATERIALS = MATERIALS;
+// Designed voicings, not measurements. Each row is [Hz at size 1, Q, relative gain].
+export const MODULAR_BODIES = [
+  { name: 'Soundboard', modes: [
+    [102, 9, 1.3], [194, 12, 1.6], [315, 8, 1.15], [515, 6, 1], [970, 4, 0.78], [2180, 3, 0.6],
+  ] },
+  { name: 'Fiddle', modes: [
+    [275, 11, 1.1], [450, 10, 1.4], [545, 9, 1.3], [1080, 5, 0.95], [2420, 4, 1.1], [3180, 4, 0.8],
+  ] },
+  { name: 'Drum shell', modes: [
+    [155, 7, 1.5], [365, 8, 1.2], [650, 6, 1.1], [1200, 5, 1], [2010, 4, 0.85], [4050, 3, 0.65],
+  ] },
+];
 export const MODULAR_MODAL_FIELDS = {
   ratio: { label: 'Frequency ratio', min: 0.125, max: 128 },
   gain: { label: 'Gain', min: 0, max: 1 },
@@ -112,11 +124,13 @@ export const MODULAR_TYPES = Object.freeze({
       tune: { min: -1200, max: 1200, default: 0, step: 1 },
     } },
   string: { label: 'Pluck String', category: 'Physical', keywords: 'karplus strong guitar harp pluck physical model delay',
-    inputs: ['pitch', 'gate', 'excite'], outputs: ['out'], params: {
+    inputs: ['pitch', 'gate', 'excite', 'velocity'], outputs: ['out'], params: {
       decay: { min: 0.05, max: 10, default: 1.5, step: 0.01 },
       release: { min: 0.01, max: 10, default: 0.3, step: 0.01 },
       brightness: { min: 0, max: 1, default: 0.6, step: 0.01 },
       level: { min: 0, max: 1, default: 0.6, step: 0.01 },
+      pickPosition: { min: 0, max: 0.5, default: 0, step: 0.001 },
+      pickNoise: { min: 0, max: 1, default: 0.65, step: 0.01 },
     } },
   physString: { label: 'Physical String', category: 'Physical',
     keywords: 'karplus strong guitar bass harp harpsichord koto pick damping hammer physical model',
@@ -217,12 +231,13 @@ export const MODULAR_TYPES = Object.freeze({
       strikePosition: { min: 0, max: 0.5, default: 0, step: 0.001 },
     } },
   bowed: { label: 'Bowed String', category: 'Physical', keywords: 'bow violin cello friction waveguide bowed string',
-    inputs: ['pitch', 'gate', 'bow'], outputs: ['out'], params: {
+    inputs: ['pitch', 'gate', 'bow'], outputs: ['out', 'grain', 'slip'], params: {
       speed: { min: 0, max: 1, default: 0.42, step: 0.01 },
       pressure: { min: 0.5, max: 8, default: 3, step: 0.01 },
       position: { min: 0.08, max: 0.42, default: 0.14, step: 0.001 },
       damping: { min: 0, max: 0.9, default: 0.27, step: 0.01 },
       level: { min: 0, max: 1, default: 0.65, step: 0.01 },
+      rosin: { min: 0, max: 1, default: 0, step: 0.01 },
     } },
   reedPipe: { label: 'Reed Pipe', category: 'Physical', keywords: 'winds clarinet reed breath bore waveguide',
     inputs: ['pitch', 'gate', 'breath'], outputs: ['out'], params: {
@@ -232,6 +247,14 @@ export const MODULAR_TYPES = Object.freeze({
       attack: { min: 0.005, max: 0.4, default: 0.045, step: 0.001 },
       noise: { min: 0, max: 1, default: 0.16, step: 0.01 },
       level: { min: 0, max: 1, default: 0.62, step: 0.01 },
+    } },
+  body: { label: 'Body Resonance', category: 'Physical', keywords: 'soundboard violin fiddle guitar drum shell acoustic body resonance cavity wood',
+    inputs: ['in'], outputs: ['out', 'wet'], params: {
+      model: { min: 0, max: MODULAR_BODIES.length - 1, default: 0, step: 1, choices: MODULAR_BODIES.map(b => b.name) },
+      size: { min: 0.5, max: 2, default: 1, step: 0.01 },
+      damping: { min: 0, max: 1, default: 0.45, step: 0.01 },
+      tone: { min: 0, max: 1, default: 0.5, step: 0.01 },
+      mix: { min: 0, max: 1, default: 0.55, step: 0.01 },
     } },
   lfo: { label: 'LFO', category: 'Modulation', keywords: 'low frequency oscillator vibrato tremolo wobble',
     inputs: [], outputs: ['out'], params: {
@@ -389,7 +412,7 @@ export const MODULAR_TYPES = Object.freeze({
   cv: { label: 'CV Scale / Offset', category: 'Utilities', keywords: 'attenuator offset scale bias',
     inputs: ['in'], outputs: ['out'], params: {
       scale: { min: -8, max: 8, default: 1, step: 0.01 },
-      offset: { min: -8, max: 8, default: 0, step: 0.01 },
+      offset: { min: -12, max: 12, default: 0, step: 0.01 },
     } },
   delay: { label: 'Unit Delay', category: 'Utilities', keywords: 'feedback one sample z-1',
     inputs: ['in'], outputs: ['out'], params: {} },
@@ -926,6 +949,22 @@ const FACTORY_PATCHES = [
   ...MODULAR_DRUM_PRESETS,
 ];
 
+// Append the body demonstrations so existing factory indices stay stable.
+FACTORY_PATCHES.push(
+  { name: 'Cedar Pluck', category: 'Strings', tags: 'acoustic guitar soundboard wooden body',
+    description: 'Body blends in the soundboard. Pick moves the contact from bridge to centre, and Noise adjusts the attack.',
+    patch: () => bodyPreset('string', { decay: 3.8, release: 0.38, brightness: 0.42, level: 0.72 },
+      { model: 0, size: 1.05, damping: 0.48, tone: 0.42 }) },
+  { name: 'Chamber Bow', category: 'Strings', tags: 'fiddle violin bow bridge wood',
+    description: 'Bowed string with a bright bridge peak. Body blends in the fiddle and Rosin adds friction noise.',
+    patch: () => bodyPreset('bowed', { speed: 0.35, position: 0.16, damping: 0.36, level: 0.45 },
+      { model: 1, damping: 0.55, tone: 0.44 }) },
+  { name: 'Maple Tom', category: 'Percussion', tags: 'drum tom shell body acoustic wood',
+    description: 'A tom with a deep wooden shell. Body blends in the shell modes.',
+    patch: () => bodyPreset('drumVoice', { sound: 5, tune: 2, decay: 0.46, tone: 0.38, level: 0.64 },
+      { model: 2, size: 1.18, damping: 0.38, tone: 0.35 }) },
+);
+
 const MANUAL_CATEGORIES = {
   Basic: ['Subtractive', 'Macro Morph'],
   Bass: ['Feedback Bass', 'Digital Pulse'],
@@ -954,6 +993,40 @@ export function searchModularPresets(query, category = '', subgenre = '') {
     const text = searchWords([preset.name, preset.category, preset.source, preset.description, preset.tags].join(' '));
     return words.every(word => text.some(token => token.startsWith(word))) ? [{ preset, index }] : [];
   });
+}
+
+function bodyPreset(type, source, body) {
+  const drum = type === 'drumVoice';
+  const patch = {
+    macros: [0.6], macroNames: ['Body'],
+    nodes: [
+      { id: 'note', type: 'midi', position: { x: 22, y: 22 } },
+      { id: 'source', type, params: source, position: { x: 296, y: 22 } },
+      { id: 'body', type: 'body', params: body, position: { x: 570, y: 22 } },
+      { id: 'mix', type: 'macro', position: { x: 570, y: 610 } },
+      { id: 'out', type: 'output', position: { x: 844, y: 22 } },
+    ],
+    cables: [
+      { from: 'note', port: 'gate', to: 'source', input: drum ? 'trigger' : 'gate' },
+      ...(!drum ? [{ from: 'note', port: 'pitch', to: 'source', input: 'pitch' }] : []),
+      { from: 'source', port: 'out', to: 'body', input: 'in' },
+      { from: 'mix', port: 'out', to: 'body', input: 'param:mix' },
+      { from: 'note', port: 'velocity', to: 'source', input: type === 'bowed' ? 'bow' : 'velocity' },
+      { from: 'body', port: 'out', to: 'out', input: 'audio' },
+    ],
+  };
+  function addControl(name, knob, value, from, to) {
+    const index = patch.macros.push(value);
+    patch.macroNames.push(name);
+    patch.nodes.push({ id: knob, type: 'macro', params: { index, from, to },
+      position: { x: index === 2 ? 22 : 296, y: 610 } });
+    patch.cables.push({ from: knob, port: 'out', to: 'source', input: 'param:' + knob });
+  }
+  if (type === 'string') {
+    addControl('Pick', 'pickPosition', 0.32, 0.04, 0.5);
+    addControl('Noise', 'pickNoise', 0.38, 0, 1);
+  } else if (type === 'bowed') addControl('Rosin', 'rosin', 0.32, 0, 1);
+  return patch;
 }
 
 // The dry string goes straight out; the echo and reverb run once on all voices together.
@@ -1082,7 +1155,7 @@ function physicalPresets() {
     { name: 'Plucked String', patch: () => make({
       string: ['string', { decay: 3, release: 0.25, brightness: 0.65, level: 0.7 }],
       body: ['vcf', { cutoff: 5000, resonance: 0.1 }],
-    }, 'note.pitch > string.pitch', 'note.gate > string.gate', 'string.out > body.audio', 'body.out > out.audio') },
+    }, 'note.pitch > string.pitch', 'note.gate > string.gate', 'note.velocity > string.velocity', 'string.out > body.audio', 'body.out > out.audio') },
     { name: 'Marimba', patch: () => make({
       bar: ['modal', { material: 0, decay: 0.9, release: 0.6, brightness: 0.35, level: 0.7 }],
     }, 'note.pitch > bar.pitch', 'note.gate > bar.gate', 'bar.out > out.audio') },
@@ -1334,7 +1407,7 @@ function newStage() {
     rng: 1, p0: 0, p1: 0, p2: 0, value: 0, ready: false, write: 0, prev: 0, amp: 0,
     y1: new Float64Array(MODULAR_MODES), y2: new Float64Array(MODULAR_MODES),
     a1: new Float64Array(MODULAR_MODES), a2: new Float64Array(MODULAR_MODES), b: new Float64Array(MODULAR_MODES),
-    key: new Float64Array(6).fill(NaN) };
+    radius: new Float64Array(MODULAR_MODES), key: new Float64Array(6).fill(NaN) };
 }
 // Same seed and generator as the native engine, so noise is identical in both.
 function resetStage(st, age, index) {
@@ -1908,7 +1981,7 @@ export function modular_midi(s, status, d1, d2) {
       resetControllers(s, channel);
       for (const v of s.voices) if (v.channel === channel) resetNoteExpressions(v);
     }
-    if (d1 === 64) s.sustain[channel] = d2 >= 64;
+    if (d1 === 64 || d1 === 121) s.sustain[channel] = d1 === 64 && d2 >= 64;
     if (d1 === 120 || d1 === 123) {
       s.arp.keys = s.arp.keys.filter(h => h.channel !== channel);
       s.arp.sounding = s.arp.sounding.filter(h => h.channel !== channel);
@@ -1917,7 +1990,7 @@ export function modular_midi(s, status, d1, d2) {
       if (v.channel !== channel) continue;
       if (d1 === 120) v.active = false;
       if (d1 === 123) { v.keyDown = false; s.stack = s.stack.filter(h => h.channel !== channel); }
-      if ((d1 === 64 || d1 === 123) && !v.keyDown && !s.sustain[channel]) v.held = false;
+      if ((d1 === 64 || d1 === 121 || d1 === 123) && !v.keyDown && !s.sustain[channel]) v.held = false;
     }
     return;
   }
@@ -2944,6 +3017,35 @@ function sampleNode(s, v, i) {
       sig.out = input + (wet - input) * parameter(v, n, 'mix');
       break;
     }
+    case 'body': {
+      const model = parameter(v, n, 'model'), size = parameter(v, n, 'size');
+      const damping = parameter(v, n, 'damping'), tone = parameter(v, n, 'tone');
+      const modes = MODULAR_BODIES[model].modes;
+      if (st.key[0] !== model || st.key[1] !== size || st.key[2] !== damping || st.key[3] !== tone) {
+        st.key[0] = model; st.key[1] = size; st.key[2] = damping; st.key[3] = tone;
+        for (let k = 0; k < modes.length; k++) {
+          const mode = modes[k];
+          const g = Math.tan(Math.PI * Math.min(0.45, mode[0] / (size * s.sampleRate)));
+          const loss = (0.5 + 1.5 * damping) / mode[1];
+          const tilt = 1 + (tone - 0.5) * (2 * k / (modes.length - 1) - 1) * 1.6;
+          st.a1[k] = 1 / (1 + g * (g + loss));
+          st.a2[k] = g;
+          st.b[k] = mode[2] * loss * tilt;
+        }
+      }
+      // Parallel state-variable bandpasses. Scaling by loss keeps the peak gain independent of Q.
+      const x = read(v, n, 'in');
+      let wet = 0;
+      for (let k = 0; k < modes.length; k++) {
+        const band = (st.y1[k] + st.a2[k] * (x - st.y2[k])) * st.a1[k];
+        st.y1[k] = 2 * band - st.y1[k];
+        st.y2[k] += 2 * st.a2[k] * band;
+        wet += band * st.b[k];
+      }
+      sig.wet = clamp(wet, -1e6, 1e6);
+      sig.out = x + (wet - x) * parameter(v, n, 'mix');
+      break;
+    }
     case 'comb': {
       const line = v.lines[n.line];
       const delay = clamp(parameter(v, n, 'time') * s.sampleRate / 1000, 1, MODULAR_LINE_SAMPLES - 2);
@@ -2959,20 +3061,55 @@ function sampleNode(s, v, i) {
     }
     case 'string': {
       const line = v.lines[n.line];
-      const gate = read(v, n, 'gate', 1) >= 0.5;
+      const gate = read(v, n, 'gate', Number(v.held)) >= 0.5;
       const brightness = parameter(v, n, 'brightness');
-      if (gate && !st.lastGate) {
-        // Pluck: fill the loop with noise, low-passed more for a darker tone.
-        const c = 0.1 + 0.9 * brightness;
-        let f = 0;
-        for (let k = 0; k < MODULAR_LINE_SAMPLES; k++) { f += c * (white(st) - f); line[k] = f; }
-      }
-      st.lastGate = gate;
       const hz = clamp(440 * Math.pow(2, (read(v, n, 'pitch', 69) - 69) / 12),
         s.sampleRate / (MODULAR_LINE_SAMPLES - 4), s.sampleRate * 0.45);
-      // The loop filter adds half a sample of delay.
-      const y = lineRead(line, st.write, Math.max(1, s.sampleRate / hz - 0.5));
       const smooth = 0.5 * (1 - brightness);
+      if (st.key[0] !== hz || st.key[1] !== brightness) {
+        st.key[0] = hz; st.key[1] = brightness;
+        const w = TAU * hz / s.sampleRate;
+        const phaseDelay = Math.atan2(smooth * Math.sin(w), 1 - smooth + smooth * Math.cos(w)) / w;
+        st.a1[0] = s.sampleRate / hz - phaseDelay;
+      }
+      const delay = st.a1[0];
+      if (gate && !st.lastGate) {
+        // Seed one cycle with a displaced string plus filtered pick noise.
+        const velocity = clamp(read(v, n, 'velocity', 1), 0, 1);
+        const c = 0.1 + 0.9 * brightness * velocity;
+        const count = Math.ceil(delay);
+        const pick = parameter(v, n, 'pickPosition'), noise = parameter(v, n, 'pickNoise');
+        const position = pick || 0.2;
+        // Opposing waves cancel harmonics with a node at the pick. Zero retains the uncombed attack.
+        const offset = Math.max(1, pick * count);
+        const shift = Math.floor(offset), frac = offset - shift;
+        const start = st.write - count;
+        line.fill(0);
+        st.prev = 0;
+        let f = 0, mean = 0;
+        for (let k = 0; k < count; k++) {
+          const x = k / count;
+          const shape = Math.min(x / position, (1 - x) / (1 - position));
+          f += c * (white(st) - f);
+          if (pick > 0) {
+            const tap = (k + shift) % count;
+            const displacement = velocity * 0.36 * shape;
+            const attack = velocity * noise * f * Math.SQRT1_2;
+            line[(start + k) & MASK] += displacement + attack;
+            line[(start + tap) & MASK] -= attack * (1 - frac);
+            line[(start + (tap + 1) % count) & MASK] -= attack * frac;
+            mean += displacement / count;
+          } else {
+            const sample = velocity * (0.36 * shape + noise * f);
+            line[(start + k) & MASK] = sample;
+            mean += sample / count;
+          }
+        }
+        // Remove the random DC component before it circulates in the loop.
+        for (let k = 1; k <= count; k++) line[(st.write - k) & MASK] -= mean;
+      }
+      st.lastGate = gate;
+      const y = lineRead(line, st.write, delay);
       const filtered = (1 - smooth) * y + smooth * st.prev;
       st.prev = y;
       const decay = parameter(v, n, 'decay');
@@ -3447,11 +3584,27 @@ function sampleNode(s, v, i) {
       st.env += (target - st.env) * (1 - Math.exp(-1 / (s.sampleRate * (gate ? 0.015 : 0.008))));
       const hz = clamp(440 * Math.pow(2, (read(v, n, 'pitch', 69) - 69) / 12),
         s.sampleRate / (2 * (MODULAR_LINE_SAMPLES - 2)), s.sampleRate * 0.2);
-      const halfPeriod = 0.5 * s.sampleRate / hz;
       const position = parameter(v, n, 'position'), damping = parameter(v, n, 'damping');
+      // Both reflections invert, so the two round trips together last one period.
+      if (st.key[0] !== hz || st.key[1] !== damping) {
+        st.key[0] = hz; st.key[1] = damping;
+        const w = TAU * hz / s.sampleRate;
+        const phaseDelay = Math.atan2(damping * Math.sin(w), 1 - damping * Math.cos(w)) / w;
+        st.a1[0] = s.sampleRate / hz - phaseDelay;
+      }
+      const period = Math.min(st.a1[0], (MODULAR_LINE_SAMPLES - 2) / (1 - position));
+      const bridgeDelay = Math.max(1, period * position);
       const bridge = v.lines[n.line], nut = v.lines[n.line + 1];
-      const bridgeOut = lineRead(bridge, st.write, Math.max(1, halfPeriod * position));
-      const nutOut = lineRead(nut, st.write, Math.max(1, halfPeriod * (1 - position)));
+      if (gate && !st.lastGate && target > 0) {
+        const length = period - bridgeDelay;
+        // Start the bow stroke with a smooth, bipolar pulse to discourage harmonic lock.
+        for (let k = 1; k <= length; k++) {
+          const x = 2 * k / length - 1;
+          nut[(st.write - k) & MASK] = 2 * target * x * (1 - x * x);
+        }
+      }
+      const bridgeOut = lineRead(bridge, st.write, bridgeDelay);
+      const nutOut = lineRead(nut, st.write, Math.max(1, period - bridgeDelay));
       st.prev += (bridgeOut - st.prev) * (1 - damping);
       const reflectedBridge = -0.95 * st.prev, reflectedNut = -0.995 * nutOut;
       const relative = st.env - reflectedBridge - reflectedNut;
@@ -3463,7 +3616,24 @@ function sampleNode(s, v, i) {
       st.amp = Math.max(Math.abs(bridgeOut), st.amp * 0.9995);
       st.lastGate = gate;
       st.mode = st.env > 1e-5 || st.amp > 1e-4 ? 1 : 0;
-      sig.out = bridgeOut * parameter(v, n, 'level');
+      // Contact noise follows stick/slip, outside the feedback path so rosin cannot detune the string.
+      const rosin = parameter(v, n, 'rosin');
+      sig.slip = st.env > 1e-5 ? 1 - friction : 0;
+      sig.grain = 0;
+      if (rosin > 0 && st.env > 1e-5) {
+        if (!st.ready) {
+          st.p0 = lag(1 / (TAU * 1200), s.sampleRate);
+          st.p1 = lag(1 / (TAU * 6800), s.sampleRate);
+          st.p2 = lag(0.001, s.sampleRate);
+          st.ready = true;
+        }
+        const noise = white(st);
+        st.ic1 += st.p0 * (noise - st.ic1);
+        st.ic2 += st.p1 * (noise - st.ic1 - st.ic2);
+        st.ic3 += st.p2 * (sig.slip - st.ic3);
+        sig.grain = rosin * st.env * (0.08 + 0.5 * st.ic3) * st.ic2;
+      }
+      sig.out = (bridgeOut + sig.grain) * parameter(v, n, 'level');
       break;
     }
     case 'reedPipe': {
@@ -3503,7 +3673,7 @@ function sampleNode(s, v, i) {
       break;
     }
     case 'modal': {
-      const gate = read(v, n, 'gate', 1) >= 0.5;
+      const gate = read(v, n, 'gate', Number(v.held)) >= 0.5;
       const hit = gate && !st.lastGate;
       st.lastGate = gate;
       const material = n.modalTable ? -1 : parameter(v, n, 'material');
@@ -3521,13 +3691,14 @@ function sampleNode(s, v, i) {
           const mode = n.modalTable?.[k];
           const ratio = mode?.ratio ?? mat?.ratios[k] ?? 0;
           const f = hz * ratio;
-          if (!(f > 0 && f < s.sampleRate * 0.45)) { st.a1[k] = st.a2[k] = st.b[k] = 0; continue; }
+          if (!(f > 0 && f < s.sampleRate * 0.45)) { st.a1[k] = st.a2[k] = st.b[k] = st.radius[k] = 0; continue; }
           // Darker settings damp the upper modes faster, as in the Physical instrument.
           const t = t60 * (mode?.decay ?? 1) / Math.max(0.25, 1 + (1 - brightness) * 4 * (ratio - 1));
           const r = Math.exp(-LN1000 / (t * s.sampleRate));
           const w = TAU * f / s.sampleRate;
           const strikeGain = strikePosition === 0 ? 1 : 0.3 + 0.7 * Math.abs(Math.sin(Math.PI * (k + 1) * strikePosition));
-          st.a1[k] = 2 * r * Math.cos(w); st.a2[k] = r * r; st.b[k] = strikeGain * (mode?.gain ?? mat.gains[k]) * Math.sin(w);
+          st.a1[k] = Math.cos(w); st.a2[k] = Math.sin(w);
+          st.radius[k] = r; st.b[k] = strikeGain * (mode?.gain ?? mat.gains[k]);
         }
       }
       if (hit) {
@@ -3545,8 +3716,12 @@ function sampleNode(s, v, i) {
       const x = read(v, n, 'in') + strike;
       let sum = 0;
       for (let k = 0; k < MODULAR_MODES; k++) {
-        const y = st.b[k] * x + st.a1[k] * st.y1[k] - st.a2[k] * st.y2[k];
-        st.y2[k] = st.y1[k]; st.y1[k] = y; sum += y;
+        // Rotate quadrature state so changing pitch cannot add energy to a ringing mode.
+        const real = st.y1[k] + st.b[k] * x, imag = st.y2[k];
+        const y = st.a2[k] * real + st.a1[k] * imag;
+        st.y1[k] = st.radius[k] * (st.a1[k] * real - st.a2[k] * imag);
+        st.y2[k] = st.radius[k] * y;
+        sum += y;
       }
       st.amp = Math.max(Math.abs(sum), st.amp * 0.9995);
       st.mode = st.write < st.p0 || st.amp > 1e-4 ? 1 : 0;
