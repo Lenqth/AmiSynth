@@ -280,6 +280,25 @@ PATCHES['Beat Grid exercises four output lanes and columns beyond eight'] = fast
 
 // Controllers sent during the parity notes, per patch name.
 const MIDI = {};
+const RINGING = 'modal pitch bends and unpatched string and modal gates under sustain';
+PATCHES[RINGING] = voice([
+  { id: 'metal', type: 'modal', params: { material: 4, decay: 2, release: 0.08 } },
+  { id: 'pluck', type: 'string', params: { decay: 2, release: 0.05 } },
+], [
+  { from: 'note', port: 'pitch', to: 'metal', input: 'pitch' },
+  { from: 'metal', port: 'out', to: 'out', input: 'audio' },
+  { from: 'pluck', port: 'out', to: 'out', input: 'right' },
+]);
+PATCHES[RINGING].nodes[0].params = { bendRange: 48 };
+MIDI[RINGING] = [
+  { at: 109, data: [0xe0, 0, 0] },
+  { at: 1500, data: [0xe0, 0, 96] },
+  { at: 3000, data: [0xe0, 0, 64] },
+  { at: 6200, data: [0xb0, 64, 127] },
+  { at: 11000, data: [0xb0, 64, 0] },
+  { at: 13000, data: [0xb0, 64, 127] },
+  { at: 16000, data: [0xb0, 121, 0] },
+];
 const performance = voice([
   { id: 'osc', type: 'vco', params: { wave: 1 } },
   { id: 'filter', type: 'vcf', params: { cutoff: 300, resonance: 0.4 } },

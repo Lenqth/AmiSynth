@@ -61,6 +61,7 @@ Type an exact value next to a numeric slider or macro. Press Enter or leave the 
 | Echo | A stereo delay of 1–2000 ms. With **sync** set to **Host**, **beats** picks a note value at the DAW's (or Piano Roll's) tempo. **Feedback** sets the repeats, **damping** darkens each repeat and **pingPong** bounces repeats between the channels. |
 | Chorus | Two delay lines of **delay** ms swept by **depth** ms at **rate** Hz; **spread** offsets the right channel's sweep by up to a quarter cycle. |
 | Reverb | A Freeverb-style room: **size** sets the decay, **damping** the high-frequency loss, and **width** the stereo spread of the reverb. **Mix** blends it with the input. |
+| Unpatched gates | Pluck String and Modal Resonator follow the held note, including the sustain pedal, when **gate** has no cable. Connect a gate to control strikes and release independently. Modal pitch changes preserve the energy of ringing modes within the supported frequency band. |
 | Delay lines | Strings and comb filters share four preallocated lines per voice, so a patch can use four of them. A released voice stays alive while an ADSR, function generator, string or modal resonator is still active, up to the voice tail limit. |
 
 ### Patch effect presets

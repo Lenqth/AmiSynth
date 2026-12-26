@@ -306,7 +306,7 @@ struct Stage {
     uint32_t rng = 1;
     int mode = 0, write = 0;
     bool gate = false, ready = false;
-    std::array<double, kModes> y1{}, y2{}, a1{}, a2{}, b{};
+    std::array<double, kModes> y1{}, y2{}, a1{}, a2{}, b{}, radius{};
     std::array<double, 5> key{NAN, NAN, NAN, NAN, NAN};
 };
 using Line = std::array<float, kLineSamples>;
@@ -414,9 +414,15 @@ struct Engine {
         }
     }
 
-    // Stores a controller value; sustain and the channel-mode messages are handled by the caller.
+    // Handle sustain here so the CLAP adapter and offline renderer share the same release semantics.
     void controller(int channel, int number, int value) {
         if (number >= 0 && number < 120) cc[size_t(channel * 128 + number)] = std::clamp(value, 0, 127) / 127.0;
+        if (number == 64 || number == 121) {
+            const bool down = number == 64 && value >= 64;
+            sustain[size_t(channel)] = down;
+            if (!down) for (auto &v : voices)
+                if (v.active && v.channel == channel && !v.key_down) v.held = false;
+        }
         if (number == 121) {
             reset_controllers(channel);
             for (auto &v : voices) if (v.channel == channel) v.reset_expressions();
@@ -947,7 +953,7 @@ struct Engine {
         }
         case Type::string: {
             auto &line = v.lines[size_t(n.line)];
-            const bool gate = read(v, n, 1, 1) >= 0.5;
+            const bool gate = read(v, n, 1, v.held) >= 0.5;
             const double hz = std::clamp(440 * std::pow(2.0, (read(v, n, 0, 69) - 69) / 12),
                 rate / double(kLineSamples - 4), rate * 0.45);
             const double smooth = 0.5 * (1 - p[2]);
@@ -1104,7 +1110,7 @@ struct Engine {
             break;
         }
         case Type::modal: {
-            const bool gate = read(v, n, 2, 1) >= 0.5;
+            const bool gate = read(v, n, 2, v.held) >= 0.5;
             const bool hit = gate && !st.gate;
             st.gate = gate;
             const double material = n.custom_modal ? -1 : p[0];
@@ -1115,14 +1121,15 @@ struct Engine {
                 const auto &mat = n.custom_modal ? n.custom_material : kMaterials[size_t(material)];
                 for (size_t k = 0; k < kModes; ++k) {
                     const double ratio = mat.ratios[k], f = hz * ratio;
-                    if (!(f > 0 && f < rate * 0.45)) { st.a1[k] = st.a2[k] = st.b[k] = 0; continue; }
+                    if (!(f > 0 && f < rate * 0.45)) { st.a1[k] = st.a2[k] = st.b[k] = st.radius[k] = 0; continue; }
                     // Darker settings damp the upper modes faster, as in the Physical instrument.
                     const double t = t60 * (n.custom_modal ? n.modal_decay[k] : 1) /
                         std::max(0.25, 1 + (1 - brightness) * 4 * (ratio - 1));
                     const double r = std::exp(-kLn1000 / (t * rate));
                     const double w = 2 * kPi * f / rate;
                     const double strike_gain = p[6] == 0 ? 1 : 0.3 + 0.7 * std::abs(std::sin(kPi * (k + 1) * p[6]));
-                    st.a1[k] = 2 * r * std::cos(w); st.a2[k] = r * r; st.b[k] = strike_gain * mat.gains[k] * std::sin(w);
+                    st.a1[k] = std::cos(w); st.a2[k] = std::sin(w);
+                    st.radius[k] = r; st.b[k] = strike_gain * mat.gains[k];
                 }
             }
             if (hit) {
@@ -1139,8 +1146,12 @@ struct Engine {
             const double x = read(v, n, 0) + strike;
             double sum = 0;
             for (size_t k = 0; k < kModes; ++k) {
-                const double y = st.b[k] * x + st.a1[k] * st.y1[k] - st.a2[k] * st.y2[k];
-                st.y2[k] = st.y1[k]; st.y1[k] = y; sum += y;
+                // Rotate quadrature state so changing pitch cannot add energy to a ringing mode.
+                const double real = st.y1[k] + st.b[k] * x, imag = st.y2[k];
+                const double y = st.a2[k] * real + st.a1[k] * imag;
+                st.y1[k] = st.radius[k] * (st.a1[k] * real - st.a2[k] * imag);
+                st.y2[k] = st.radius[k] * y;
+                sum += y;
             }
             st.amp = std::max(std::abs(sum), st.amp * 0.9995);
             st.mode = st.write < st.p0 || st.amp > 1e-4 ? 1 : 0;
