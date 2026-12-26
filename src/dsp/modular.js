@@ -4,6 +4,8 @@
 import { BRASS_MIN_DRIVE, BRASS_MULTS, BRASS_NOTE0, BRASS_SHARP, MATERIALS } from './phys.js';
 import { HAT_RATIOS } from './drums.js';
 import { WT_BANK_NAMES, wt_build, wt_sample } from './wavetable.js';
+import { MODULAR_GENRE_PRESETS } from '../presets/modular-genres.js';
+import { MODULAR_DRUM_PRESETS } from '../presets/modular-drums.js';
 import { MODULAR_DRUM_PORTS, MODULAR_PHYSICAL_PORTS, MODULAR_SYNTH_PORTS } from '../presets/modular.js';
 import { DRUM_PRESETS } from '../presets/drums.js';
 import { DRUM_PARAMS, GM_DRUM_VARIANTS, defaultValues } from './params.js';
@@ -334,6 +336,7 @@ export const MODULAR_TYPES = Object.freeze({
       pulses: { min: 1, max: 16, default: 2, step: 1 },
       duty: { min: 0.01, max: 0.99, default: 0.5, step: 0.01 },
       sync: { min: 0, max: 1, default: 0, step: 1, choices: ['Free', 'Host'], fixed: true },
+      swing: { min: 0, max: 0.45, default: 0, step: 0.01 },
     } },
   beatGrid: { label: 'Beat Grid', category: 'Modulation', keywords: 'step trigger pattern rhythm drum clock router matrix',
     inputs: ['clock', 'reset'], outputs: BEAT_GRID_LANES, params: {
@@ -354,6 +357,10 @@ export const MODULAR_TYPES = Object.freeze({
       scale: { min: 0, max: 4, default: 0, step: 1,
         choices: ['Chromatic', 'Major', 'Natural minor', 'Major pentatonic', 'Minor pentatonic'] },
     } },
+  drumMap: { label: 'Drum Map', category: 'Drums', keywords: 'midi key note gate split kit hi-hat choke',
+    inputs: [], outputs: ['kick', 'snare', 'clap', 'closed', 'open', 'tom', 'perc', 'choke'],
+    params: Object.fromEntries(Object.entries({ kick: 36, snare: 38, clap: 39, closed: 42, open: 46, tom: 48, perc: 55 })
+      .map(([name, key]) => [name, { min: 0, max: 127, default: key, step: 1, fixed: true }])) },
   drumVoice: { label: 'Drum Voice', category: 'Drums', keywords: 'percussion kick snare clap hihat hi-hat closed open tom choke rimshot cowbell shaker crash ride cymbal',
     inputs: ['trigger', 'velocity', 'choke'], outputs: ['out'], params: {
       sound: { min: 0, max: DRUM_SOUNDS.length - 1, default: 0, step: 1, choices: DRUM_SOUNDS },
@@ -954,6 +961,8 @@ const FACTORY_PATCHES = [
   ...MODULAR_SYNTH_PORTS,
   ...MODULAR_PHYSICAL_PORTS,
   ...MODULAR_DRUM_PORTS,
+  ...MODULAR_GENRE_PRESETS,
+  ...MODULAR_DRUM_PRESETS,
 ];
 
 // Append the body demonstrations so existing factory indices stay stable.
@@ -1005,10 +1014,11 @@ export const MODULAR_PRESETS = FACTORY_PATCHES.map(({ patch, ...metadata }) => (
   patch: () => layoutFactoryPatch(patch()),
 }));
 
-export function searchModularPresets(query, category = '') {
+export function searchModularPresets(query, category = '', subgenre = '') {
   const words = searchWords(query);
   return MODULAR_PRESETS.flatMap((preset, index) => {
     if (category && preset.category !== category) return [];
+    if (subgenre && preset.subgenre !== subgenre) return [];
     const text = searchWords([preset.name, preset.category, preset.source, preset.description, preset.tags].join(' '));
     return words.every(word => text.some(token => token.startsWith(word))) ? [{ preset, index }] : [];
   });
@@ -2719,12 +2729,21 @@ function sampleNode(s, v, i) {
       break;
     case 'gatedClock': {
       const run = read(v, n, 'run', Number(v.keyDown)) > 0;
-      sig.gate = Number(run && st.phase < parameter(v, n, 'duty'));
-      sig.phase = run ? st.phase : 0;
+      // Latch swing per pair. The two pulse lengths sum to two straight steps
+      // even under automation. Carry any fractional sample into the next step.
+      if (!st.mode) { st.value = parameter(v, n, 'swing'); st.mode = 1; }
+      const span = st.ready ? 1 - st.value : 1 + st.value;
+      sig.phase = run ? st.phase / span : 0;
+      sig.gate = Number(run && sig.phase < parameter(v, n, 'duty'));
       sig.reset = Number(!run);
       const bpm = n.params.sync ? s.host.bpm : parameter(v, n, 'bpm');
-      const phase = st.phase + bpm * parameter(v, n, 'pulses') / (60 * s.sampleRate);
-      st.phase = run ? phase - Math.floor(phase) : 0;
+      st.phase += bpm * parameter(v, n, 'pulses') / (60 * s.sampleRate);
+      if (!run) { st.phase = st.mode = 0; st.ready = false; }
+      else if (st.phase >= span) {
+        st.phase -= span;
+        st.ready = !st.ready;
+        if (!st.ready) st.mode = 0;
+      }
       break;
     }
     case 'beatGrid': {
@@ -3097,6 +3116,21 @@ function sampleNode(s, v, i) {
         }
       }
       sig.out = sig.force + sig.noise;
+      break;
+    }
+    case 'drumMap': {
+      // Route by the raw key, independently of bend and note expressions.
+      for (const port of MODULAR_TYPES.drumMap.outputs) {
+        if (port !== 'choke') sig[port] = Number(v.held && v.note === n.params[port]);
+      }
+      // Latch the choke so even a short closed hit damps the entire open tail.
+      if (v.note === n.params.open && !st.ready) {
+        for (const other of s.voices) {
+          if (other.active && other.channel === v.channel && other.age > v.age && other.note === n.params.closed)
+            st.ready = true;
+        }
+      }
+      sig.choke = Number(st.ready);
       break;
     }
     case 'drumVoice': sig.out = sampleDrum(s, v, n, st); break;

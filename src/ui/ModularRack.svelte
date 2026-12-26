@@ -41,13 +41,18 @@
   const presetIndex = $derived(modularPresetIndex(graph));
   let presetQuery = $state('');
   let presetCategory = $state('');
+  let presetSubgenre = $state('');
   const presetCategories = [...new Set(MODULAR_PRESETS.map(preset => preset.category))].sort();
-  const presetMatches = $derived(searchModularPresets(presetQuery, presetCategory));
+  const subgenres = $derived([...new Set(MODULAR_PRESETS
+    .filter(preset => preset.category === presetCategory && preset.subgenre)
+    .map(preset => preset.subgenre))].sort());
+  const presetMatches = $derived(searchModularPresets(presetQuery, presetCategory, presetSubgenre));
   const presetGroups = $derived(presetCategories.map(category => ({
     category, presets: presetMatches.filter(item => item.preset.category === category),
   })).filter(group => group.presets.length));
   const currentOutsideFilter = $derived(presetIndex >= 0 && !presetMatches.some(item => item.index === presetIndex));
   const nodes = $derived(graph.nodes);
+  const drumMaps = $derived(nodes.filter(node => node.type === 'drumMap'));
   let modalId = $state('');
   let modeRows = $state([]);
   let modalEditor = $state();
@@ -597,11 +602,19 @@
       <input data-preset-search type="search" placeholder="Name, genre, source…" bind:value={presetQuery} />
     </label>
     <label>Preset genre
-      <select bind:value={presetCategory}>
+      <select bind:value={presetCategory} onchange={() => presetSubgenre = ''}>
         <option value="">All genres</option>
         {#each presetCategories as category}<option value={category}>{category}</option>{/each}
       </select>
     </label>
+    {#if subgenres.length}
+      <label>Subgenre
+        <select bind:value={presetSubgenre}>
+          <option value="">All subgenres</option>
+          {#each subgenres as subgenre}<option value={subgenre}>{subgenre}</option>{/each}
+        </select>
+      </label>
+    {/if}
     <label>Preset
       <select data-preset-picker value={presetIndex} onchange={(e) => {
         const preset = MODULAR_PRESETS[Number(e.currentTarget.value)];
@@ -690,7 +703,15 @@
     </form>
   {/if}
   <p class="muted selection" role="status">
-    {#if selected}Selected {selected.dir === 'out' ? 'output' : 'input'} {selected.id}.{selected.port.replace('param:', '')}. Choose {selected.dir === 'out' ? 'an input' : 'an output'}.{/if}
+    {#if selected}
+      Selected {selected.dir === 'out' ? 'output' : 'input'} {selected.id}.{selected.port.replace('param:', '')}. Choose {selected.dir === 'out' ? 'an input' : 'an output'}.
+    {:else if drumMaps.length}
+      {#each drumMaps as map}
+        <span>MIDI {map.id} · {Object.entries(map.params).map(([port, note]) => note + ' ' + port).join(' · ')}</span>
+      {/each}
+    {:else if MODULAR_PRESETS[presetIndex]?.description}
+      {MODULAR_PRESETS[presetIndex].description}
+    {/if}
   </p>
   <div class="rack-scroll" bind:this={viewport} bind:clientWidth={viewWidth} bind:clientHeight={viewHeight}>
     <div class="rack-zoom" style:width={stageWidth * zoom + 'px'} style:height={stageHeight * zoom + 'px'}>
@@ -874,6 +895,7 @@
 <style>
   .modular-toolbar,.modular-cables,.macros { display:flex; align-items:center; flex-wrap:wrap; gap:0.6rem }
   .modular-toolbar label { display:grid; gap:0.3rem }
+  .modular-toolbar [data-preset-picker] { max-width:min(28rem, 75vw) }
   .modular-toolbar .signal-toggle { display:flex; align-items:center }
   .zoom-controls { display:flex; gap:2px; margin-left:auto }
   .zoom-controls button { min-width:2rem; padding:4px 8px }
