@@ -112,6 +112,8 @@ export const MODULAR_TYPES = Object.freeze({
       release: { min: 0.01, max: 10, default: 0.3, step: 0.01 },
       brightness: { min: 0, max: 1, default: 0.6, step: 0.01 },
       level: { min: 0, max: 1, default: 0.6, step: 0.01 },
+      pickPosition: { min: 0, max: 0.5, default: 0, step: 0.001 },
+      pickNoise: { min: 0, max: 1, default: 0.65, step: 0.01 },
     } },
   modal: { label: 'Modal Resonator', category: 'Physical', keywords: 'bell marimba glass gong mallet physical model resonance',
     inputs: ['in', 'pitch', 'gate', 'velocity'], outputs: ['out'], params: {
@@ -124,12 +126,13 @@ export const MODULAR_TYPES = Object.freeze({
       strikePosition: { min: 0, max: 0.5, default: 0, step: 0.001 },
     } },
   bowed: { label: 'Bowed String', category: 'Physical', keywords: 'bow violin cello friction waveguide bowed string',
-    inputs: ['pitch', 'gate', 'bow'], outputs: ['out'], params: {
+    inputs: ['pitch', 'gate', 'bow'], outputs: ['out', 'grain', 'slip'], params: {
       speed: { min: 0, max: 1, default: 0.42, step: 0.01 },
       pressure: { min: 0.5, max: 8, default: 3, step: 0.01 },
       position: { min: 0.08, max: 0.42, default: 0.14, step: 0.001 },
       damping: { min: 0, max: 0.9, default: 0.27, step: 0.01 },
       level: { min: 0, max: 1, default: 0.65, step: 0.01 },
+      rosin: { min: 0, max: 1, default: 0, step: 0.01 },
     } },
   reedPipe: { label: 'Reed Pipe', category: 'Physical', keywords: 'winds clarinet reed breath bore waveguide',
     inputs: ['pitch', 'gate', 'breath'], outputs: ['out'], params: {
@@ -704,11 +707,11 @@ const FACTORY_PATCHES = [
 // Append the body demonstrations so existing factory indices stay stable.
 FACTORY_PATCHES.push(
   { name: 'Cedar Pluck', category: 'Strings', tags: 'acoustic guitar soundboard wooden body',
-    description: 'Velocity-sensitive pluck through a cedar-like soundboard. Body blends in the resonances.',
+    description: 'Body blends in the soundboard. Pick moves the contact from bridge to centre, and Noise adjusts the attack.',
     patch: () => bodyPreset('string', { decay: 3.8, release: 0.38, brightness: 0.42, level: 0.72 },
       { model: 0, size: 1.05, damping: 0.48, tone: 0.42 }) },
   { name: 'Chamber Bow', category: 'Strings', tags: 'fiddle violin bow bridge wood',
-    description: 'Bowed string with a bright bridge peak. Use Body to hear the contribution of the fiddle.',
+    description: 'Bowed string with a bright bridge peak. Body blends in the fiddle and Rosin adds friction noise.',
     patch: () => bodyPreset('bowed', { speed: 0.35, position: 0.16, damping: 0.36, level: 0.45 },
       { model: 1, damping: 0.55, tone: 0.44 }) },
   { name: 'Maple Tom', category: 'Percussion', tags: 'drum tom shell body acoustic wood',
@@ -748,7 +751,7 @@ export function searchModularPresets(query, category = '') {
 
 function bodyPreset(type, source, body) {
   const drum = type === 'drumVoice';
-  return {
+  const patch = {
     macros: [0.6], macroNames: ['Body'],
     nodes: [
       { id: 'note', type: 'midi', position: { x: 22, y: 22 } },
@@ -766,6 +769,18 @@ function bodyPreset(type, source, body) {
       { from: 'body', port: 'out', to: 'out', input: 'audio' },
     ],
   };
+  function addControl(name, knob, value, from, to) {
+    const index = patch.macros.push(value);
+    patch.macroNames.push(name);
+    patch.nodes.push({ id: knob, type: 'macro', params: { index, from, to },
+      position: { x: index === 2 ? 22 : 296, y: 610 } });
+    patch.cables.push({ from: knob, port: 'out', to: 'source', input: 'param:' + knob });
+  }
+  if (type === 'string') {
+    addControl('Pick', 'pickPosition', 0.32, 0.04, 0.5);
+    addControl('Noise', 'pickNoise', 0.38, 0, 1);
+  } else if (type === 'bowed') addControl('Rosin', 'rosin', 0.32, 0, 1);
+  return patch;
 }
 
 // The dry string goes straight out; the echo and reverb run once on all voices together.
@@ -1953,16 +1968,32 @@ function sampleNode(s, v, i) {
         const velocity = clamp(read(v, n, 'velocity', 1), 0, 1);
         const c = 0.1 + 0.9 * brightness * velocity;
         const count = Math.ceil(delay);
+        const pick = parameter(v, n, 'pickPosition'), noise = parameter(v, n, 'pickNoise');
+        const position = pick || 0.2;
+        // Opposing waves cancel harmonics with a node at the pick. Zero retains the uncombed attack.
+        const offset = Math.max(1, pick * count);
+        const shift = Math.floor(offset), frac = offset - shift;
+        const start = st.write - count;
         line.fill(0);
         st.prev = 0;
         let f = 0, mean = 0;
         for (let k = 0; k < count; k++) {
           const x = k / count;
-          const shape = Math.min(x / 0.2, (1 - x) / 0.8);
+          const shape = Math.min(x / position, (1 - x) / (1 - position));
           f += c * (white(st) - f);
-          const sample = velocity * (0.36 * shape + 0.65 * f);
-          line[(st.write - count + k) & MASK] = sample;
-          mean += sample / count;
+          if (pick > 0) {
+            const tap = (k + shift) % count;
+            const displacement = velocity * 0.36 * shape;
+            const attack = velocity * noise * f * Math.SQRT1_2;
+            line[(start + k) & MASK] += displacement + attack;
+            line[(start + tap) & MASK] -= attack * (1 - frac);
+            line[(start + (tap + 1) % count) & MASK] -= attack * frac;
+            mean += displacement / count;
+          } else {
+            const sample = velocity * (0.36 * shape + noise * f);
+            line[(start + k) & MASK] = sample;
+            mean += sample / count;
+          }
         }
         // Remove the random DC component before it circulates in the loop.
         for (let k = 1; k <= count; k++) line[(st.write - k) & MASK] -= mean;
@@ -2018,7 +2049,24 @@ function sampleNode(s, v, i) {
       st.amp = Math.max(Math.abs(bridgeOut), st.amp * 0.9995);
       st.lastGate = gate;
       st.mode = st.env > 1e-5 || st.amp > 1e-4 ? 1 : 0;
-      sig.out = bridgeOut * parameter(v, n, 'level');
+      // Contact noise follows stick/slip, outside the feedback path so rosin cannot detune the string.
+      const rosin = parameter(v, n, 'rosin');
+      sig.slip = st.env > 1e-5 ? 1 - friction : 0;
+      sig.grain = 0;
+      if (rosin > 0 && st.env > 1e-5) {
+        if (!st.ready) {
+          st.p0 = lag(1 / (TAU * 1200), s.sampleRate);
+          st.p1 = lag(1 / (TAU * 6800), s.sampleRate);
+          st.p2 = lag(0.001, s.sampleRate);
+          st.ready = true;
+        }
+        const noise = white(st);
+        st.ic1 += st.p0 * (noise - st.ic1);
+        st.ic2 += st.p1 * (noise - st.ic1 - st.ic2);
+        st.ic3 += st.p2 * (sig.slip - st.ic3);
+        sig.grain = rosin * st.env * (0.08 + 0.5 * st.ic3) * st.ic2;
+      }
+      sig.out = (bridgeOut + sig.grain) * parameter(v, n, 'level');
       break;
     }
     case 'reedPipe': {
