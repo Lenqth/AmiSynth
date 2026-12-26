@@ -271,6 +271,10 @@ for (const [sound, name] of drumNames.entries()) {
   ]);
 }
 for (const preset of MODULAR_PRESETS) PATCHES['factory: ' + preset.name] = preset.patch();
+// Route the parity phrase through the two hats, including a later closed hit.
+const mappedKit = MODULAR_PRESETS.find(p => p.name === 'Kit - House').patch();
+mappedKit.nodes.find(n => n.type === 'drumMap').params = { open: 48, closed: 55, tom: 49, perc: 79 };
+PATCHES['Drum Map custom keys and cross-voice choke'] = mappedKit;
 const fastGrid = MODULAR_PRESETS.find(preset => preset.name === 'Four Lane Beat').patch();
 fastGrid.nodes.find(node => node.type === 'gatedClock').params = { bpm: 300, pulses: 8 };
 const longGrid = fastGrid.nodes.find(node => node.type === 'beatGrid');
