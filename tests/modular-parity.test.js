@@ -60,6 +60,18 @@ const PATCHES = {
     { from: 'sync', port: 'out', to: 'table', input: 'pm' },
     { from: 'table', port: 'out', to: 'out', input: 'audio' },
   ]),
+  'Body Resonance with modulated size and isolated wet signal': voice([
+    { id: 'noise', type: 'noise' },
+    { id: 'body', type: 'body', params: { model: 2, tone: 0.25, mix: 0.2 } },
+    { id: 'lfo', type: 'lfo', params: { rate: 4 } },
+    { id: 'size', type: 'cv', params: { scale: 0.6, offset: 1.2 } },
+  ], [
+    { from: 'lfo', port: 'out', to: 'size', input: 'in' },
+    { from: 'size', port: 'out', to: 'body', input: 'param:size' },
+    { from: 'noise', port: 'out', to: 'body', input: 'in' },
+    { from: 'body', port: 'out', to: 'out', input: 'audio' },
+    { from: 'body', port: 'wet', to: 'out', input: 'right' },
+  ]),
   'looping function generator and end-of-cycle pulse': voice([
     { id: 'fn', type: 'functionGen', params: { rise: 0.003, fall: 0.01, curve: 0.3, loop: 1 } },
     { id: 'sum', type: 'mix' },
@@ -181,6 +193,15 @@ const PATCHES = {
     { from: 'comb', port: 'out', to: 'duck', input: 'audio' },
     { from: 'follow', port: 'out', to: 'duck', input: 'gain' },
     { from: 'duck', port: 'out', to: 'out', input: 'audio' },
+  ]),
+  'bow contact noise and slip outputs': voice([
+    { id: 'bow', type: 'bowed', params: { rosin: 0.63, pressure: 3.4 } },
+  ], [
+    { from: 'note', port: 'pitch', to: 'bow', input: 'pitch' },
+    { from: 'note', port: 'gate', to: 'bow', input: 'gate' },
+    { from: 'note', port: 'velocity', to: 'bow', input: 'bow' },
+    { from: 'bow', port: 'grain', to: 'out', input: 'audio' },
+    { from: 'bow', port: 'slip', to: 'out', input: 'right' },
   ]),
   'plucked string and struck modal bar': voice([
     { id: 'string', type: 'string', params: { decay: 2, release: 0.15, brightness: 0.7 } },
