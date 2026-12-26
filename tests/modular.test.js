@@ -437,6 +437,57 @@ test('a struck modal resonator rings on after note-off and then frees its voice'
   assert.ok(s.voices.every(v => !v.active));
 });
 
+test('a single modal partial follows pitch bends without changing its decay envelope', () => {
+  const s = {};
+  modular_init(s, 48000);
+  modular_set_patch(s, {
+    nodes: [
+      { id: 'note', type: 'midi', params: { bendRange: 48 } },
+      { id: 'bar', type: 'modal', params: { decay: 2, level: 0.5 }, modalTable: [{ ratio: 1, gain: 1, decay: 1 }] },
+      { id: 'out', type: 'output' },
+    ],
+    cables: [
+      { from: 'note', port: 'pitch', to: 'bar', input: 'pitch' },
+      { from: 'bar', port: 'out', to: 'out', input: 'audio' },
+    ],
+  });
+  modular_midi(s, 0x90, 69, 100);
+  let phase = 0, hz = 440;
+  for (let i = 0; i < 4800; i++) {
+    if (i === 109) { modular_midi(s, 0xe0, 0, 0); hz = 27.5; }
+    if (i === 1500) { modular_midi(s, 0xe0, 0, 96); hz = 1760; }
+    if (i === 3000) { modular_midi(s, 0xe0, 0, 64); hz = 440; }
+    modular_render(s);
+    phase += 2 * Math.PI * hz / 48000;
+    const expected = 0.5 * Math.sin(phase) * 10 ** (-3 * i / 96000);
+    assert.ok(Math.abs(s.voices[0].signals[1].out - expected) < 1e-8, 'sample ' + i);
+  }
+});
+
+test('unpatched physical gates release on pedal-up or controller reset', () => {
+  for (const type of ['string', 'modal']) for (const releaseCC of [64, 121]) {
+    const s = {};
+    modular_init(s, 48000);
+    modular_set_patch(s, {
+      nodes: [{ id: 'voice', type, params: { decay: 4, release: 0.05 } }, { id: 'out', type: 'output' }],
+      cables: [{ from: 'voice', port: 'out', to: 'out', input: 'audio' }],
+    });
+    modular_midi(s, 0x90, 69, 110);
+    for (let i = 0; i < 512; i++) modular_render(s);
+    modular_midi(s, 0xb0, 64, 127);
+    modular_midi(s, 0x80, 69, 0);
+    let peak = 0;
+    for (let i = 0; i < 24000; i++) {
+      modular_render(s);
+      if (i > 22000) peak = Math.max(peak, Math.abs(s.out_l));
+    }
+    assert.ok(peak > 0.001, type + ' did not sustain');
+    modular_midi(s, 0xb0, releaseCC, 0);
+    for (let i = 0; i < 24000; i++) modular_render(s);
+    assert.ok(s.voices.every(v => !v.active), type + ' did not release');
+  }
+});
+
 test('bowed strings, plucked strings and comb filters share four delay lines per voice', () => {
   const patch = { nodes: [{ id: 'out', type: 'output' }], cables: [] };
   for (let i = 0; i < 4; i++) patch.nodes.push({ id: 'line' + i, type: i % 2 ? 'comb' : 'string' });

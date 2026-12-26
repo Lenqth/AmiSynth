@@ -189,12 +189,11 @@ struct Instance {
             dsp.poly_pressure(channel, key, value);
         } else if (op == 0xb0) {
             dsp.controller(channel, key, value);
-            if (key == 64) dsp.sustain[channel] = value >= 64;
+            if (key != 120 && key != 123) return;
             for (auto &v : dsp.voices) {
                 if (!Engine::matches(v, channel, -1, -1)) continue;
                 if (key == 120) end_voice(v, e.header.time, output);
                 if (key == 123) { dsp.release(v); dsp.forget(channel, -1); }
-                if (key == 64 && !v.key_down && !dsp.sustain[channel]) v.held = false;
             }
         }
     }
