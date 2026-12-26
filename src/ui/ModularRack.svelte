@@ -41,8 +41,12 @@
   const presetIndex = $derived(modularPresetIndex(graph));
   let presetQuery = $state('');
   let presetCategory = $state('');
+  let presetSubgenre = $state('');
   const presetCategories = [...new Set(MODULAR_PRESETS.map(preset => preset.category))].sort();
-  const presetMatches = $derived(searchModularPresets(presetQuery, presetCategory));
+  const subgenres = $derived([...new Set(MODULAR_PRESETS
+    .filter(preset => preset.category === presetCategory && preset.subgenre)
+    .map(preset => preset.subgenre))].sort());
+  const presetMatches = $derived(searchModularPresets(presetQuery, presetCategory, presetSubgenre));
   const presetGroups = $derived(presetCategories.map(category => ({
     category, presets: presetMatches.filter(item => item.preset.category === category),
   })).filter(group => group.presets.length));
@@ -597,11 +601,19 @@
       <input data-preset-search type="search" placeholder="Name, genre, source…" bind:value={presetQuery} />
     </label>
     <label>Preset genre
-      <select bind:value={presetCategory}>
+      <select bind:value={presetCategory} onchange={() => presetSubgenre = ''}>
         <option value="">All genres</option>
         {#each presetCategories as category}<option value={category}>{category}</option>{/each}
       </select>
     </label>
+    {#if subgenres.length}
+      <label>Subgenre
+        <select bind:value={presetSubgenre}>
+          <option value="">All subgenres</option>
+          {#each subgenres as subgenre}<option value={subgenre}>{subgenre}</option>{/each}
+        </select>
+      </label>
+    {/if}
     <label>Preset
       <select data-preset-picker value={presetIndex} onchange={(e) => {
         const preset = MODULAR_PRESETS[Number(e.currentTarget.value)];
@@ -874,6 +886,7 @@
 <style>
   .modular-toolbar,.modular-cables,.macros { display:flex; align-items:center; flex-wrap:wrap; gap:0.6rem }
   .modular-toolbar label { display:grid; gap:0.3rem }
+  .modular-toolbar [data-preset-picker] { max-width:min(28rem, 75vw) }
   .modular-toolbar .signal-toggle { display:flex; align-items:center }
   .zoom-controls { display:flex; gap:2px; margin-left:auto }
   .zoom-controls button { min-width:2rem; padding:4px 8px }

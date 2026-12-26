@@ -5,6 +5,7 @@ import { MATERIALS } from './phys.js';
 import { HAT_RATIOS } from './drums.js';
 import { WT_BANK_NAMES, wt_build, wt_sample } from './wavetable.js';
 import { MODULAR_SYNTH_PORTS } from '../presets/modular.js';
+import { MODULAR_GENRE_PRESETS } from '../presets/modular-genres.js';
 import { PHYS_PRESETS } from '../presets/phys.js';
 import { DRUM_PRESETS } from '../presets/drums.js';
 import { DRUM_PARAMS, PHYS_PARAMS, defaultValues } from './params.js';
@@ -679,6 +680,7 @@ const FACTORY_PATCHES = [
     description: 'Plucked string through a host-synced dotted-eighth ping-pong echo and a hall reverb',
     patch: echoHallPluck },
   ...MODULAR_SYNTH_PORTS,
+  ...MODULAR_GENRE_PRESETS,
 ];
 
 const MANUAL_CATEGORIES = {
@@ -701,10 +703,11 @@ export const MODULAR_PRESETS = FACTORY_PATCHES.map(({ patch, ...metadata }) => (
   patch: () => layoutFactoryPatch(patch()),
 }));
 
-export function searchModularPresets(query, category = '') {
+export function searchModularPresets(query, category = '', subgenre = '') {
   const words = searchWords(query);
   return MODULAR_PRESETS.flatMap((preset, index) => {
     if (category && preset.category !== category) return [];
+    if (subgenre && preset.subgenre !== subgenre) return [];
     const text = searchWords([preset.name, preset.category, preset.source, preset.description, preset.tags].join(' '));
     return words.every(word => text.some(token => token.startsWith(word))) ? [{ preset, index }] : [];
   });

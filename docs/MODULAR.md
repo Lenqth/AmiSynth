@@ -84,7 +84,26 @@ Drum Voice also offers **Rimshot**, **Cowbell**, **Shaker**, **Crash**, and **Ri
 
 **Wine Glass (Modular)** and **Kalimba (Modular)** take their material, damping, hardness, and strike position from Physical. **Hardness** below 1 makes the strike a finite contact pulse; the **velocity** input controls the hit. **Strike Position** shifts which modes are excited, and 0 keeps the unweighted Modular response. The original Physical room, stereo, and release behavior can still differ.
 
-### Synth presets
+### Synth presets by genre
+
+Select **Preset genre** to reveal **Subgenre** for the six banks below. Each genre has three starting sounds and five subgenres with three patches each. Search works across the whole library when **All genres** is selected. Try `dnb reese`, `dub chord`, or `gated sync`. The current sound stays loaded until you pick another preset. Flat CLAP and REAPER lists include the genre and subgenre in the name.
+
+| Genre | Starting sounds | Subgenres | Hold a key for tempo-synced gates |
+| --- | --- | --- | --- |
+| Synthwave | Night Drive Bass, Neon Brass, Tape Pad | Outrun, Darksynth, Dreamwave, Chillsynth | Spacesynth |
+| House | Cellar Bass, Loft Organ, Vinyl Stab | Deep House, Tech House, French House, Progressive House | Electro House |
+| Techno | Acid Bass, Alloy Pluck, Rotor Lead | Acid Techno, Dub Techno, Industrial Techno, Melodic Techno | Minimal Techno |
+| Trance | Summit Lead, Prism Pluck, Rolling Bass | Uplifting Trance, Psytrance, Progressive Trance, Hard Trance | Goa Trance |
+| Drum & Bass | Tunnel Reese, Siren Lead, Liquid Keys | Liquid, Neurofunk, Jump Up, Jungle | Dancefloor |
+| Ambient | Tidal Pad, Frost Bell, Dusk Drone | Dark Ambient, Space Ambient, Drone, Ambient Dub | Berlin School |
+
+On all 108 sounds **Macro 1 (Tone)** moves the base filter cutoff while preserving the envelope and LFO movement. **Macro 2** controls **Decay** on sounds with no sustain and **Release** on the others. Both start at 25%. Try low single notes on Mandible Growl, short chords on Mist Chord, or sustained chords on Breathing Choir.
+
+The six subgenres in the last column also have **Macro 3 (Gate Width)**. Hold a note to start a pattern at the host tempo. Edit lane A of the Beat Grid for note attacks and lane B for filter accents. Try Seven Pluck against a four-beat loop to hear the seven-step pattern shift. Release the key to stop the pulses and let the effects ring out.
+
+Run `node scripts/audition-modular-genres.js` to render the banks, or `node scripts/audition-modular-genres.js .cache/dub "Dub Techno"` for a selection. The default directory is `.cache/modular-genres`. Each four-second slot in `matched.wav` targets −20 LUFS with a 0.92 sample peak ceiling. The individual `raw-N.wav` files retain patch levels. Both versions fade out over the last 100 ms. See `index.json` for note numbers, original levels, start times and playback gains.
+
+### Synth conversions
 
 `src/presets/modular.js` rebuilds supported Synth presets from Modular modules. It maps classic oscillators, wavetable banks and position sweeps, per-copy unison, sync and PM, filter settings, velocity, and supported LFO and envelope controls. The converter rejects unsupported features such as the arpeggiator, effects, modulation matrix, tempo-synced LFOs, or chip noise. Ports use mono output, restart the LFO per voice, and use fixed oscillator start phases. Performance controls such as the modulation wheel and pitch-bend range are outside the conversion; patch them from the MIDI / Note outputs.
 
