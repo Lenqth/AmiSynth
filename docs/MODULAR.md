@@ -115,6 +115,10 @@ Developer checks: `tests/modular-parity.test.js` renders every module and factor
 
 **Cedar Pluck**, **Chamber Bow** and **Maple Tom** demonstrate Body Resonance. Turn the **Body** macro down to hear the source alone. The three profiles are designed voicings with fixed resonances independent of the key. This per-voice filter uses no delay lines and follows the lifetime of its source. Set the source release long enough to hear the decay.
 
+In **Cedar Pluck**, move **Pick** between notes to move the pick from near the bridge to the centre. At the centre, even harmonics are suppressed. **Noise** controls the random component independently of the displacement. **Pluck String** samples **pickPosition** and **pickNoise** at each rising gate. A position of zero retains the original attack with no cancellation filter.
+
+In **Chamber Bow**, raise **Rosin** during a held note to bring out the bow hair. **Bowed String** adds filtered noise in proportion to bow speed and slip. **grain** carries this noise alone before **level**, while **slip** is a 0–1 control signal, zero at rest or while sticking. Patch **slip** through Slew to smooth it before modulating a filter.
+
 The factory rhythm patches use Gated Clock and a single legato voice. Hold any key to play **Patch Beat**, **Choked Hats**, **Clap and Toms**, **Clockwork Plucks**, or **Four Lane Beat**. Overlapping notes keep the pattern running. Releasing all keys stops new hits and lets existing tails decay. The next key starts from step 1. In **Four Lane Beat**, try clicking the Beat Grid cells to change which pulses reach the kick, snare, closed hat and open hat.
 
 Clock is available when building a free-running rack. In the Web app, **Host** sync follows the Piano Roll's tempo and playback. Patches that contain Clock and omit MIDI / Note run as a single voice without MIDI. With MIDI / Note present, playing a note starts a voice and its sequencer, while all voices read the same clock phase.

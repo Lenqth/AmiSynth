@@ -456,6 +456,61 @@ test('Plucked String responds to velocity and keeps DC out of the sustain', () =
   assert.ok(Math.abs(tail.reduce((sum, y) => sum + y, 0) / tail.length) < 0.001);
 });
 
+test('picking the centre cancels even partials with and without pick noise', () => {
+  // An exact 200-sample period lets us compare the two halves before loop losses.
+  for (const pickNoise of [0, 0.65, 1]) {
+    for (const pickPosition of [0.125, 0.5]) {
+      const s = {};
+      modular_init(s, 44000);
+      modular_set_patch(s, stringPatch({ brightness: 1, pickPosition, pickNoise }));
+      modular_midi(s, 0x90, 57, 100);
+      const wave = Float64Array.from({ length: 200 }, () => {
+        modular_render(s);
+        return s.voices[0].signals[1].out;
+      });
+      let even = 0, total = 0;
+      for (let i = 0; i < 100; i++) {
+        even += (wave[i] + wave[i + 100]) ** 2;
+        total += 2 * (wave[i] ** 2 + wave[i + 100] ** 2);
+      }
+      assert.ok(total > 0.1);
+      assert.ok(pickPosition === 0.5 ? even / total < 1e-10 : even / total > 0.02);
+    }
+  }
+});
+
+test('bow hair adds only the isolated grain signal and stops when the bow leaves the string', () => {
+  function bow(rosin) {
+    const s = {};
+    modular_init(s, 48000);
+    const patch = MODULAR_PRESETS.find(p => p.name === 'Bow Grain').patch();
+    patch.nodes[1].params = { rosin, level: 1 };
+    modular_set_patch(s, patch);
+    modular_midi(s, 0x90, 57, 100);
+    return s;
+  }
+  const dry = bow(0), wet = bow(1);
+  let noiseEnergy = 0, maxSlip = 0;
+  for (let i = 0; i < 18000; i++) {
+    if (i === 9000) for (const s of [dry, wet]) modular_midi(s, 0x80, 57, 0);
+    modular_render(dry);
+    modular_render(wet);
+    const a = dry.voices[0].signals[1], b = wet.voices[0].signals[1];
+    assert.equal(a.grain, 0);
+    assert.equal(a.slip, b.slip);
+    assert.ok(b.slip >= 0 && b.slip <= 1);
+    assert.ok(Math.abs(a.out + b.grain - b.out) < 1e-12);
+    if (i < 9000) {
+      noiseEnergy += b.grain ** 2;
+      maxSlip = Math.max(maxSlip, b.slip);
+    } else if (i > 15000) {
+      assert.equal(b.grain, 0);
+      assert.equal(b.slip, 0);
+    }
+  }
+  assert.ok(noiseEnergy > 0.01 && maxSlip > 0.5);
+});
+
 test('a struck modal resonator rings on after note-off and then frees its voice', () => {
   const s = {};
   modular_init(s, 48000);
