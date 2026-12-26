@@ -194,6 +194,15 @@ const PATCHES = {
     { from: 'follow', port: 'out', to: 'duck', input: 'gain' },
     { from: 'duck', port: 'out', to: 'out', input: 'audio' },
   ]),
+  'bow contact noise and slip outputs': voice([
+    { id: 'bow', type: 'bowed', params: { rosin: 0.63, pressure: 3.4 } },
+  ], [
+    { from: 'note', port: 'pitch', to: 'bow', input: 'pitch' },
+    { from: 'note', port: 'gate', to: 'bow', input: 'gate' },
+    { from: 'note', port: 'velocity', to: 'bow', input: 'bow' },
+    { from: 'bow', port: 'grain', to: 'out', input: 'audio' },
+    { from: 'bow', port: 'slip', to: 'out', input: 'right' },
+  ]),
   'plucked string and struck modal bar': voice([
     { id: 'string', type: 'string', params: { decay: 2, release: 0.15, brightness: 0.7 } },
     { id: 'bar', type: 'modal', params: { material: 4, decay: 1.5, release: 0.3, brightness: 0.4 } },

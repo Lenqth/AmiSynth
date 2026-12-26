@@ -1726,16 +1726,34 @@ struct Engine {
                 const double velocity = std::clamp(read(v, n, 3, 1), 0.0, 1.0);
                 const double c = 0.1 + 0.9 * p[2] * velocity;
                 const int count = int(std::ceil(delay));
+                const double position = p[4] > 0 ? p[4] : 0.2;
+                // Opposing waves cancel harmonics with a node at the pick. Zero retains the uncombed attack.
+                const double offset = std::max(1.0, p[4] * count);
+                const int shift = int(std::floor(offset)), start = st.write - count;
+                const double frac = offset - shift;
                 line.fill(0);
                 st.prev = 0;
                 double f = 0, mean = 0;
                 for (int k = 0; k < count; k++) {
                     const double x = double(k) / count;
-                    const double shape = std::min(x / 0.2, (1 - x) / 0.8);
+                    const double shape = std::min(x / position, (1 - x) / (1 - position));
                     f += c * (white(st) - f);
-                    const double sample = velocity * (0.36 * shape + 0.65 * f);
-                    line[(st.write - count + k) & kLineMask] = float(sample);
-                    mean += sample / count;
+                    if (p[4] > 0) {
+                        const int tap = (k + shift) % count;
+                        const double displacement = velocity * 0.36 * shape;
+                        const double attack = velocity * p[5] * f * std::sqrt(0.5);
+                        auto &a = line[(start + k) & kLineMask];
+                        auto &b = line[(start + tap) & kLineMask];
+                        auto &c_next = line[(start + (tap + 1) % count) & kLineMask];
+                        a = float(a + (displacement + attack));
+                        b = float(b - attack * (1 - frac));
+                        c_next = float(c_next - attack * frac);
+                        mean += displacement / count;
+                    } else {
+                        const double sample = velocity * (0.36 * shape + p[5] * f);
+                        line[(start + k) & kLineMask] = float(sample);
+                        mean += sample / count;
+                    }
                 }
                 // Remove the random DC component before it circulates in the loop.
                 for (int k = 1; k <= count; k++) {
@@ -2256,7 +2274,23 @@ struct Engine {
             st.amp = std::max(std::abs(bridge_out), st.amp * 0.9995);
             st.gate = gate;
             st.mode = st.env > 1e-5 || st.amp > 1e-4 ? 1 : 0;
-            sig[0] = bridge_out * p[4];
+            // Contact noise follows stick/slip outside the feedback path.
+            sig[2] = st.env > 1e-5 ? 1 - friction : 0;
+            sig[1] = 0;
+            if (p[5] > 0 && st.env > 1e-5) {
+                if (!st.ready) {
+                    st.p0 = lag(1 / (2 * kPi * 1200));
+                    st.p1 = lag(1 / (2 * kPi * 6800));
+                    st.p2 = lag(0.001);
+                    st.ready = true;
+                }
+                const double noise = white(st);
+                st.ic1 += st.p0 * (noise - st.ic1);
+                st.ic2 += st.p1 * (noise - st.ic1 - st.ic2);
+                st.ic3 += st.p2 * (sig[2] - st.ic3);
+                sig[1] = p[5] * st.env * (0.08 + 0.5 * st.ic3) * st.ic2;
+            }
+            sig[0] = (bridge_out + sig[1]) * p[4];
             break;
         }
         case Type::reedPipe: {
