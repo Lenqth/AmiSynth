@@ -1397,7 +1397,7 @@ function newStage() {
     rng: 1, p0: 0, p1: 0, p2: 0, value: 0, ready: false, write: 0, prev: 0, amp: 0,
     y1: new Float64Array(MODULAR_MODES), y2: new Float64Array(MODULAR_MODES),
     a1: new Float64Array(MODULAR_MODES), a2: new Float64Array(MODULAR_MODES), b: new Float64Array(MODULAR_MODES),
-    key: new Float64Array(6).fill(NaN) };
+    radius: new Float64Array(MODULAR_MODES), key: new Float64Array(6).fill(NaN) };
 }
 // Same seed and generator as the native engine, so noise is identical in both.
 function resetStage(st, age, index) {
@@ -1971,7 +1971,7 @@ export function modular_midi(s, status, d1, d2) {
       resetControllers(s, channel);
       for (const v of s.voices) if (v.channel === channel) resetNoteExpressions(v);
     }
-    if (d1 === 64) s.sustain[channel] = d2 >= 64;
+    if (d1 === 64 || d1 === 121) s.sustain[channel] = d1 === 64 && d2 >= 64;
     if (d1 === 120 || d1 === 123) {
       s.arp.keys = s.arp.keys.filter(h => h.channel !== channel);
       s.arp.sounding = s.arp.sounding.filter(h => h.channel !== channel);
@@ -1980,7 +1980,7 @@ export function modular_midi(s, status, d1, d2) {
       if (v.channel !== channel) continue;
       if (d1 === 120) v.active = false;
       if (d1 === 123) { v.keyDown = false; s.stack = s.stack.filter(h => h.channel !== channel); }
-      if ((d1 === 64 || d1 === 123) && !v.keyDown && !s.sustain[channel]) v.held = false;
+      if ((d1 === 64 || d1 === 121 || d1 === 123) && !v.keyDown && !s.sustain[channel]) v.held = false;
     }
     return;
   }
@@ -3027,7 +3027,7 @@ function sampleNode(s, v, i) {
     }
     case 'string': {
       const line = v.lines[n.line];
-      const gate = read(v, n, 'gate', 1) >= 0.5;
+      const gate = read(v, n, 'gate', Number(v.held)) >= 0.5;
       const brightness = parameter(v, n, 'brightness');
       const hz = clamp(440 * Math.pow(2, (read(v, n, 'pitch', 69) - 69) / 12),
         s.sampleRate / (MODULAR_LINE_SAMPLES - 4), s.sampleRate * 0.45);
@@ -3639,7 +3639,7 @@ function sampleNode(s, v, i) {
       break;
     }
     case 'modal': {
-      const gate = read(v, n, 'gate', 1) >= 0.5;
+      const gate = read(v, n, 'gate', Number(v.held)) >= 0.5;
       const hit = gate && !st.lastGate;
       st.lastGate = gate;
       const material = n.modalTable ? -1 : parameter(v, n, 'material');
@@ -3657,13 +3657,14 @@ function sampleNode(s, v, i) {
           const mode = n.modalTable?.[k];
           const ratio = mode?.ratio ?? mat?.ratios[k] ?? 0;
           const f = hz * ratio;
-          if (!(f > 0 && f < s.sampleRate * 0.45)) { st.a1[k] = st.a2[k] = st.b[k] = 0; continue; }
+          if (!(f > 0 && f < s.sampleRate * 0.45)) { st.a1[k] = st.a2[k] = st.b[k] = st.radius[k] = 0; continue; }
           // Darker settings damp the upper modes faster, as in the Physical instrument.
           const t = t60 * (mode?.decay ?? 1) / Math.max(0.25, 1 + (1 - brightness) * 4 * (ratio - 1));
           const r = Math.exp(-LN1000 / (t * s.sampleRate));
           const w = TAU * f / s.sampleRate;
           const strikeGain = strikePosition === 0 ? 1 : 0.3 + 0.7 * Math.abs(Math.sin(Math.PI * (k + 1) * strikePosition));
-          st.a1[k] = 2 * r * Math.cos(w); st.a2[k] = r * r; st.b[k] = strikeGain * (mode?.gain ?? mat.gains[k]) * Math.sin(w);
+          st.a1[k] = Math.cos(w); st.a2[k] = Math.sin(w);
+          st.radius[k] = r; st.b[k] = strikeGain * (mode?.gain ?? mat.gains[k]);
         }
       }
       if (hit) {
@@ -3681,8 +3682,12 @@ function sampleNode(s, v, i) {
       const x = read(v, n, 'in') + strike;
       let sum = 0;
       for (let k = 0; k < MODULAR_MODES; k++) {
-        const y = st.b[k] * x + st.a1[k] * st.y1[k] - st.a2[k] * st.y2[k];
-        st.y2[k] = st.y1[k]; st.y1[k] = y; sum += y;
+        // Rotate quadrature state so changing pitch cannot add energy to a ringing mode.
+        const real = st.y1[k] + st.b[k] * x, imag = st.y2[k];
+        const y = st.a2[k] * real + st.a1[k] * imag;
+        st.y1[k] = st.radius[k] * (st.a1[k] * real - st.a2[k] * imag);
+        st.y2[k] = st.radius[k] * y;
+        sum += y;
       }
       st.amp = Math.max(Math.abs(sum), st.amp * 0.9995);
       st.mode = st.write < st.p0 || st.amp > 1e-4 ? 1 : 0;

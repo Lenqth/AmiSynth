@@ -76,6 +76,7 @@ Type an exact value next to a numeric slider or macro. Press Enter or leave the 
 | Sympathetic Strings | A patch effect: the Physical instrument's sympathetic strings, 24 resonators a semitone apart from **root** (a MIDI note) that ring on with the sum of the voices for about **decay** seconds, alternately panned left and right, added at **mix**. |
 | Rotary Speaker | A patch effect: the Physical instrument's rotary speaker. An 800 Hz crossover sends the treble through a spinning horn (Doppler and level) and the bass through a drum; **speed** Slow or Fast, and the mod wheel past half on any channel switches Slow to Fast. The rotors speed up and slow down gradually. **mix** blends it with the dry sound. |
 | Reverb | A Freeverb-style room: **size** sets the decay, **damping** the high-frequency loss, and **width** the stereo spread of the reverb. **Mix** blends it with the input. |
+| Unpatched gates | Pluck String and Modal Resonator follow the held note, including the sustain pedal, when **gate** has no cable. Connect a gate to control strikes and release independently. Modal pitch changes preserve the energy of ringing modes within the supported frequency band. |
 | Delay lines | Strings and comb filters share four preallocated lines per voice, so a patch can use four of them. A released voice stays alive while an ADSR, function generator, string or modal resonator is still active, up to the voice tail limit. |
 
 ### Patch effect presets
