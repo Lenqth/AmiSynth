@@ -291,6 +291,22 @@ PATCHES['Beat Grid exercises four output lanes and columns beyond eight'] = fast
 
 // Controllers sent during the parity notes, per patch name.
 const MIDI = {};
+const TUNED_PLUCK = 'tuned pluck crosses integer delay boundaries while bending';
+PATCHES[TUNED_PLUCK] = voice([
+  { id: 'pluck', type: 'string', params: { lossModel: 1, decay: 2, pickPosition: 0.38 } },
+  { id: 'lfo', type: 'lfo', params: { rate: 4.7, depth: 0.55 } },
+  { id: 'pitch', type: 'mix', params: { a: 1, b: 1 } },
+], [
+  { from: 'note', port: 'pitch', to: 'pitch', input: 'a' },
+  { from: 'lfo', port: 'out', to: 'pitch', input: 'b' },
+  { from: 'pitch', port: 'out', to: 'pluck', input: 'pitch' },
+  { from: 'note', port: 'gate', to: 'pluck', input: 'gate' },
+  { from: 'pluck', port: 'out', to: 'out', input: 'audio' },
+]);
+MIDI[TUNED_PLUCK] = [
+  { at: 750, data: [0xe0, 0, 32] },
+  { at: 2600, data: [0xe0, 0, 115] },
+];
 const RINGING = 'modal pitch bends and unpatched string and modal gates under sustain';
 PATCHES[RINGING] = voice([
   { id: 'metal', type: 'modal', params: { material: 4, decay: 2, release: 0.08 } },

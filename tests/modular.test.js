@@ -456,6 +456,34 @@ test('Plucked String responds to velocity and keeps DC out of the sustain', () =
   assert.ok(Math.abs(tail.reduce((sum, y) => sum + y, 0) / tail.length) < 0.001);
 });
 
+test('Tuned pluck decay follows the requested fundamental T60 across registers', () => {
+  assert.equal(compileModularPatch(stringPatch()).nodes[1].params.lossModel, 0);
+  for (const [rate, note, brightness] of [[44100, 57, 0], [48000, 81, 1], [48000, 93, 0.45], [96000, 105, 0]]) {
+    const s = {};
+    modular_init(s, rate);
+    modular_set_patch(s, stringPatch({ lossModel: 1, decay: 2, brightness, pickNoise: 0 }));
+    modular_midi(s, 0x90, note, 127);
+    const w = 2 * Math.PI * 440 * 2 ** ((note - 69) / 12) / rate;
+    function measure(seconds) {
+      let x = 0, y = 0;
+      for (let i = 0; i < Math.round(rate * seconds); i++) {
+        modular_render(s);
+        const sample = s.voices[0].signals[1].out;
+        x += sample * Math.cos(w * i);
+        y += sample * Math.sin(w * i);
+      }
+      return Math.hypot(x, y);
+    }
+    measure(0.1);
+    const start = measure(0.1);
+    measure(0.4);
+    const end = measure(0.1);
+    // Two seconds to -60 dB means -15 dB in the half-second between the windows.
+    const db = 20 * Math.log10(end / start);
+    assert.ok(start > 1 && Math.abs(db + 15) < 0.2, [rate, note, brightness, start, db].join(', '));
+  }
+});
+
 test('picking the centre cancels even partials with and without pick noise', () => {
   // An exact 200-sample period lets us compare the two halves before loop losses.
   for (const pickNoise of [0, 0.65, 1]) {
