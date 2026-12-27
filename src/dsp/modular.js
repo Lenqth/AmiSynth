@@ -1019,7 +1019,7 @@ export function searchModularPresets(query, category = '', subgenre = '') {
   return MODULAR_PRESETS.flatMap((preset, index) => {
     if (category && preset.category !== category) return [];
     if (subgenre && preset.subgenre !== subgenre) return [];
-    const text = searchWords([preset.name, preset.category, preset.source, preset.description, preset.tags].join(' '));
+    const text = searchWords([preset.name, preset.category, preset.subgenre, preset.style, preset.source, preset.description, preset.tags].join(' '));
     return words.every(word => text.some(token => token.startsWith(word))) ? [{ preset, index }] : [];
   });
 }

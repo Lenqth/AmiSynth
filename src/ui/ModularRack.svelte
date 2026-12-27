@@ -47,9 +47,18 @@
     .filter(preset => preset.category === presetCategory && preset.subgenre)
     .map(preset => preset.subgenre))].sort());
   const presetMatches = $derived(searchModularPresets(presetQuery, presetCategory, presetSubgenre));
-  const presetGroups = $derived(presetCategories.map(category => ({
-    category, presets: presetMatches.filter(item => item.preset.category === category),
-  })).filter(group => group.presets.length));
+  const presetGroups = $derived.by(() => {
+    const groups = new Map();
+    for (const category of presetCategories) {
+      for (const item of presetMatches) {
+        if (item.preset.category !== category) continue;
+        const label = [category, item.preset.subgenre, item.preset.style].filter(Boolean).join(' / ');
+        if (!groups.has(label)) groups.set(label, []);
+        groups.get(label).push(item);
+      }
+    }
+    return groups;
+  });
   const currentOutsideFilter = $derived(presetIndex >= 0 && !presetMatches.some(item => item.index === presetIndex));
   const nodes = $derived(graph.nodes);
   const drumMaps = $derived(nodes.filter(node => node.type === 'drumMap'));
@@ -626,9 +635,9 @@
             <option value={presetIndex}>{MODULAR_PRESETS[presetIndex].name}</option>
           </optgroup>
         {/if}
-        {#each presetGroups as group (group.category)}
-          <optgroup label={group.category}>
-            {#each group.presets as { preset, index } (index)}<option value={index}>{preset.name}</option>{/each}
+        {#each presetGroups as [label, presets] (label)}
+          <optgroup {label}>
+            {#each presets as { preset, index } (index)}<option value={index}>{preset.name}</option>{/each}
           </optgroup>
         {/each}
         {#if !presetMatches.length}<option disabled>No matching presets</option>{/if}

@@ -4,7 +4,7 @@ import { compileModularPatch, MODULAR_PRESETS, modular_init, modular_midi, modul
   modular_transport, modularPresetIndex, searchModularPresets } from '../src/dsp/modular.js';
 
 const rate = 12000;
-const kit = MODULAR_PRESETS.find(p => p.name === 'Kit - House');
+const kit = MODULAR_PRESETS.find(p => p.name === 'Loft Kit');
 function start(patch) {
   const state = {};
   modular_init(state, rate);
@@ -93,7 +93,7 @@ test('Only a newer closed hat on the same channel chokes the open tail', () => {
 });
 
 test('Swing delays alternate pulses without drift, tracks tempo and resets with the key', () => {
-  const p = MODULAR_PRESETS.find(p => p.name === 'Beat - UK Garage - 2-Step');
+  const p = MODULAR_PRESETS.find(p => p.name === 'Skip Step');
   const patch = p.patch();
   const idx = patch.nodes.findIndex(n => n.type === 'gatedClock');
   for (const bpm of [100, 150]) {
@@ -122,7 +122,7 @@ test('Swing delays alternate pulses without drift, tracks tempo and resets with 
 });
 
 test('Swing changes take effect at the next pair, even during the first pulse', () => {
-  const patch = MODULAR_PRESETS.find(p => p.name === 'Beat - UK Garage - 2-Step').patch();
+  const patch = MODULAR_PRESETS.find(p => p.name === 'Skip Step').patch();
   const s = start(patch);
   const idx = patch.nodes.findIndex(n => n.type === 'gatedClock');
   modular_transport(s, 150, true, 0);
