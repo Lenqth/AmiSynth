@@ -577,6 +577,16 @@ PATCHES['Motion Compressor'] = voice([
   { from: 'unit', port: 'out', to: 'out', input: 'audio' },
 ]);
 
+const clipBytes = Buffer.alloc(2048);
+for (let i = 0; i < 1024; i++) clipBytes.writeInt16LE(Math.round(16000 * Math.sin(i * Math.PI / 32)), i * 2);
+PATCHES['Sampler playback'] = voice([
+  { id: 'sample', type: 'sampler', pcm: clipBytes.toString('base64'), params: { loop: 1, start: 0.125 } },
+], [
+  { from: 'note', port: 'pitch', to: 'sample', input: 'pitch' },
+  { from: 'note', port: 'gate', to: 'sample', input: 'gate' },
+  { from: 'sample', port: 'out', to: 'out', input: 'audio' },
+]);
+
 PATCHES['Beat ramp'] = voice([
   { id: 'shape', type: 'functionGen', params: { sync: 1, rise: 0.25, fall: 0.5 } },
 ], [
