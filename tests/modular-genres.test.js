@@ -65,7 +65,7 @@ for (const [genre, subgenres] of Object.entries(banks)) {
 
 test('Subgenre search combines tags and names, even where genres share a prefix', () => {
   assert.deepEqual(searchModularPresets('dnb reese', 'Drum & Bass', 'Neurofunk')
-    .map(({ preset }) => preset.name), ['Drum & Bass - Neurofunk - Vector Reese']);
+    .map(({ preset }) => preset.name), ['Vector Reese']);
   assert.equal(searchModularPresets('', 'House', 'Progressive Trance').length, 0);
 });
 
@@ -93,4 +93,14 @@ test('The gated synth banks follow tempo while held and reset when released', ()
     assert.equal(state.voices[0].signals[clock].reset, 1);
     assert.equal(gate(), 0);
   }
+});
+
+test('Short preset names stay unique and genre labels remain searchable', () => {
+  const names = searchModularPresets('').map(({ preset }) => preset.name);
+  assert.equal(new Set(names).size, names.length);
+  assert.ok(names.every(name => !name.includes(' - ')));
+  assert.deepEqual(searchModularPresets('UK Garage 2-Step', 'Drum Loops')
+    .map(({ preset }) => preset.name), ['Skip Step']);
+  assert.deepEqual(searchModularPresets('House', 'Drum Kits', 'House')
+    .map(({ preset }) => preset.name), ['Loft Kit']);
 });

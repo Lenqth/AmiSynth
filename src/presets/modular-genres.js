@@ -67,7 +67,7 @@ function synthPatch(params, effects) {
 }
 
 function genrePatch(category, name, tags, description, params, ...effects) {
-  return { name: category + ' - ' + name, category, tags, description, source: 'Modular Synth',
+  return { name, category, tags, description, source: 'Modular Synth',
     patch: () => synthPatch(params, effects) };
 }
 
@@ -76,7 +76,7 @@ const rhythm = (pattern, pulses, ...args) => ({ ...sound(...args), pattern, puls
 
 function bank(category, subgenre, tags, ...sounds) {
   return sounds.map(({ name, description, params, effects, pattern, pulses }) => ({
-    name: [category, subgenre, name].join(' - '), category, subgenre, description, source: 'Modular Synth',
+    name, category, subgenre, description, source: 'Modular Synth',
     tags: pattern ? tags + ' rhythm gated sync' : tags,
     patch() {
       const patch = synthPatch(params, effects);
@@ -141,7 +141,7 @@ export const MODULAR_GENRE_PRESETS = [
     ...pluck, osc2_waveform: 0, osc2_transpose_cents: 700, noise_level: 0.055,
     filter_cutoff_hz: 480, filter_env_amount_oct: 4, amp_decay_ms: 540, master_volume_db: -5,
   }, hall(0.14, 0.47)),
-  genrePatch('Techno', 'Acid Bass', '303 squelch mono', 'Resonant sliding saw for short accented notes.', {
+  genrePatch('Techno', '303 Glide', '303 acid bass squelch mono', 'Resonant sliding saw for short accented notes.', {
     ...bass, voice_mode: 2, glide_ms: 64, osc2_level: 0, filter_cutoff_hz: 430,
     filter_resonance: 0.73, filter_env_amount_oct: 4, filter_env_decay_ms: 210, filter_drive: 0.45,
   }),
