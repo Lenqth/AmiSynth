@@ -550,6 +550,15 @@ PATCHES['Motion Supersaw'] = voice([
   { from: 'unit', port: 'out', to: 'out', input: 'audio' },
 ]);
 
+PATCHES['Motion Formant Filter'] = voice([
+  { id: 'carrier', type: 'vco' },
+  { id: 'unit', type: 'formant', params: {"vowel":1.4} },
+], [
+  { from: 'note', port: 'pitch', to: 'carrier', input: 'pitch' },
+  { from: 'carrier', port: 'out', to: 'unit', input: 'audio' },
+  { from: 'unit', port: 'out', to: 'out', input: 'audio' },
+]);
+
 PATCHES['Beat ramp'] = voice([
   { id: 'shape', type: 'functionGen', params: { sync: 1, rise: 0.25, fall: 0.5 } },
 ], [

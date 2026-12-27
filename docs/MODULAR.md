@@ -32,6 +32,10 @@ A sine carrier with an internal sine phase modulator. Ratio and Mod Ratio follow
 
 Seven staggered saw oscillators with band-limited edges share one pitch input. Blend introduces the six outside voices. Detune sets their maximum offset in cents. Use Chorus after the VCA for stereo width.
 
+### Formant Filter
+
+Sweep Vowel from 0 to 4 through A, E, I, O and U. Shift transposes the three bands. Lower Focus values give narrower resonances. Try a saw or noise input.
+
 ### Signal conventions
 
 Type an exact value next to a numeric slider or macro. Press Enter or leave the field to apply it, or press Escape to cancel. Values stay within the control's range. A parameter driven by a cable can be edited again after unplugging it.

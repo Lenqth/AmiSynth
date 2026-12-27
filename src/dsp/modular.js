@@ -426,6 +426,13 @@ export const MODULAR_TYPES = Object.freeze({
       blend: { min: 0, max: 1, default: 0.76, step: 0.01 },
       level: { min: 0, max: 1, default: 0.55, step: 0.01 },
     } },
+  formant: { label: 'Formant Filter', category: 'Filters & Effects', keywords: 'vowel voice talking wah',
+    inputs: ['audio'], outputs: ['out'], params: {
+      vowel: { min: 0, max: 4, default: 0, step: 0.01 },
+      shift: { min: 0.5, max: 2, default: 1, step: 0.01 },
+      focus: { min: 0.04, max: 0.5, default: 0.16, step: 0.01 },
+      mix: { min: 0, max: 1, default: 1, step: 0.01 },
+    } },
   ring: { label: 'Multiply / Ring', category: 'Filters & Effects', keywords: 'ring modulator multiplier am product',
     inputs: ['a', 'b'], outputs: ['out'], params: {
       level: { min: 0, max: 2, default: 1, step: 0.01 },
@@ -1545,6 +1552,7 @@ function softClip(x) {
   const x2 = x * x;
   return (x * (27 + x2)) / (27 + 9 * x2);
 }
+const FORMANTS = [[800, 500, 300, 500, 350], [1150, 1750, 2250, 850, 700], [2900, 2450, 3000, 2400, 2250]];
 const blep = (t, dt) => {
   if (t < dt) { const x = t / dt; return x + x - x * x - 1; }
   if (t > 1 - dt) { const x = (t - 1) / dt; return x * x + x + x + 1; }
@@ -3249,6 +3257,23 @@ function sampleNode(s, v, i) {
       }
       st.ready = true;
       sig.out = sum * parameter(v, n, 'level');
+      break;
+    }
+    case 'formant': {
+      const x = read(v, n, 'audio'), vowel = parameter(v, n, 'vowel');
+      const index = Math.min(3, Math.floor(vowel)), k = parameter(v, n, 'focus');
+      let sum = 0;
+      for (let band = 0; band < 3; band++) {
+        const row = FORMANTS[band];
+        const hz = (row[index] + (vowel - index) * (row[index + 1] - row[index])) * parameter(v, n, 'shift');
+        const g = Math.tan(Math.PI * Math.min(0.45, hz / s.sampleRate));
+        const bp = (st.y1[band] + g * (x - st.y2[band])) / (1 + g * (g + k));
+        const lp = st.y2[band] + g * bp;
+        st.y1[band] = 2 * bp - st.y1[band];
+        st.y2[band] = 2 * lp - st.y2[band];
+        sum += bp * (1 - 0.25 * band);
+      }
+      sig.out = x + (sum * k * 1.7 - x) * parameter(v, n, 'mix');
       break;
     }
     case 'ring': sig.out = read(v, n, 'a') * read(v, n, 'b', 1) * parameter(v, n, 'level'); break;
