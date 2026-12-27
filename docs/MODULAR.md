@@ -150,6 +150,23 @@ Search for **Orchestra Hits** or **オケヒ**. The 20 synthesized ensemble hits
 
 **Tone** sets the base cutoff. **Body** and **Bloom** control the lower and upper decay times independently while the key is held. **Impact** sets the percussion level. Velocity controls both the ensemble and percussion. To render this bank alone, run `node scripts/audition-modular-genres.js .cache/hits "Orchestra Hits"`.
 
+### Transition FX
+
+A short tap triggers a complete one-shot. Start on middle C (MIDI 60). Noise sweeps ignore key pitch, while the carrier in pitched patches follows the keyboard. Velocity sets the level.
+
+| Group | Try | Gesture |
+| --- | --- | --- |
+| Risers | White Ascent, Runway Lights | Open a noise filter or climb two octaves into the cut |
+| Downlifters | White Landing, Power Cut | Let air or a motor wind down after a downbeat |
+| Whooshes | Silk Pass, Blade Zip | Sweep through the middle of an edit |
+| Bass Drops | Floor Sink, Iron Hatch | Drop a sine or a gritty saw into the bass register |
+| Lasers | Ray Gun, Dub Beacon | Trigger a short zap or a repeating chirp |
+| Pulse FX | Rotor Start, Clock Collapse | Accelerate or slow the chops during a sweep |
+
+**Time** scales the main rise or fall, and both sides of a flyby. At 0%, 25% (default) and 75%, White Ascent reaches its peak in 1, 2 and 4 seconds. At 120 BPM the last two settings give one and two bars of 4/4. The contour runs in seconds. Only the optional echoes follow host tempo. **Tone** sets the filter frequency and **Sweep** adjusts the filter excursion without transposing the carrier.
+
+Run `node scripts/audition-modular-genres.js .cache/fx "Transition FX"` for all 30 effects, or use a group name such as `Downlifters` to narrow the selection.
+
 ### Auditioning the banks
 
 Run `node scripts/audition-modular-genres.js` to render the banks, or `node scripts/audition-modular-genres.js .cache/dub "Dub Techno"` for a selection. Search for `Drum Kits` to hear the seven keys in order or `Drum Loops` for a bar of each beat at its suggested tempo. The default directory is `.cache/modular-genres`. Each four-second slot in `matched.wav` targets −20 LUFS with a 0.92 sample peak ceiling. The individual `raw-N.wav` files retain patch levels. Both versions fade out over the last 100 ms. See `index.json` for note numbers, original levels, start times and playback gains.
