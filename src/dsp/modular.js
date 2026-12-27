@@ -1446,6 +1446,43 @@ function drumPattern(bpm, patterns) {
   return { nodes, cables };
 }
 
+// AudioWorkletGlobalScope need not expose atob, btoa or TextEncoder.
+function decodeSample(pcm) {
+  if (typeof pcm !== 'string' || !pcm.length || pcm.length > 56000 || pcm.length % 4)
+    throw Error('Invalid sampler PCM');
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const padding = pcm.endsWith('==') ? 2 : Number(pcm.endsWith('='));
+  const length = pcm.length * 3 / 4 - padding;
+  if (length % 2) throw Error('Invalid sampler PCM');
+  const frames = new Float32Array(length / 2);
+  let bits = 0, count = 0, low = -1, index = 0;
+  for (let i = 0; i < pcm.length - padding; i++) {
+    const digit = alphabet.indexOf(pcm[i]);
+    if (digit < 0) throw Error('Invalid sampler PCM');
+    bits = (bits << 6) | digit;
+    count += 6;
+    if (count < 8) continue;
+    count -= 8;
+    const byte = (bits >>> count) & 255;
+    if (low < 0) low = byte;
+    else {
+      frames[index++] = (low + (byte < 128 ? byte : byte - 256) * 256) / 32768;
+      low = -1;
+    }
+  }
+  if (bits & ((1 << count) - 1)) throw Error('Invalid sampler PCM');
+  return frames;
+}
+
+function patchBytes(raw) {
+  let bytes = 0;
+  for (const ch of JSON.stringify(raw)) {
+    const cp = ch.codePointAt(0);
+    bytes += cp < 128 ? 1 : cp < 2048 ? 2 : cp < 65536 ? 3 : 4;
+  }
+  return bytes;
+}
+
 /** Validate and normalize a portable patch before publishing it to the DSP. */
 export function compileModularPatch(raw) {
   if (!raw || !Array.isArray(raw.nodes) || !Array.isArray(raw.cables) ||
@@ -1453,7 +1490,7 @@ export function compileModularPatch(raw) {
     throw new Error('Invalid modular patch size');
   if (raw.version !== undefined && raw.version !== 1) throw new Error('Unsupported modular patch version');
   let frames = 0;
-  if (raw.nodes.some(n => n?.pcm) && new TextEncoder().encode(JSON.stringify(raw)).length > MODULAR_PATCH_BYTES)
+  if (raw.nodes.some(n => n?.pcm) && patchBytes(raw) > MODULAR_PATCH_BYTES)
     throw Error('Sample patch is larger than 64 KiB');
   const ids = new Map();
   const nodes = raw.nodes.map((n, i) => {
@@ -1477,14 +1514,9 @@ export function compileModularPatch(raw) {
     const pcm = n.type === 'sampler' || n.type === 'granular' ? n.pcm : undefined;
     let samples;
     if (pcm !== undefined) {
-      if (typeof pcm !== 'string' || !pcm.length || pcm.length > 56000 || pcm.length % 4 ||
-          !/^[A-Za-z0-9+/]+={0,2}$/.test(pcm)) throw Error('Invalid sampler PCM');
-      const bytes = atob(pcm);
-      if (bytes.length % 2 || btoa(bytes) !== pcm) throw Error('Invalid sampler PCM');
-      frames += bytes.length / 2;
+      samples = decodeSample(pcm);
+      frames += samples.length;
       if (frames > 21000) throw Error('Sampler limit is 21000 frames per patch');
-      samples = Float32Array.from({ length: bytes.length / 2 }, (_, j) =>
-        ((bytes.charCodeAt(2 * j) | bytes.charCodeAt(2 * j + 1) << 8) << 16 >> 16) / 32768);
     }
     return { id: n.id, type: n.type, params, pcm, samples, modalTable, grid, links: {}, paramLinks: {} };
   });
