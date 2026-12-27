@@ -527,6 +527,13 @@ PATCHES[PATCH_FX] = {
 };
 TRANSPORT[PATCH_FX] = [{ at: 0, bpm: 160, playing: false, beat: 0 }, { at: 12000, bpm: 100, playing: true, beat: 4 }];
 
+PATCHES['MSEG clocked loop'] = voice([
+  { id: 'shape', type: 'mseg', params: { duration: 0.25, sync: 1, loop: 1, point3: 0.15 } },
+], [
+  { from: 'note', port: 'gate', to: 'shape', input: 'gate' },
+  { from: 'shape', port: 'out', to: 'out', input: 'audio' },
+]);
+
 test('the parity patches use every module type', () => {
   const used = new Set(Object.values(PATCHES).flatMap(p => p.nodes.map(n => n.type)));
   assert.deepEqual([...Object.keys(MODULAR_TYPES)].filter(t => !used.has(t) && t !== 'delay' && t !== 'cv' && t !== 'macro'), []);

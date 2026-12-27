@@ -16,6 +16,10 @@ On the Web, choose any module output in **Scope** to see the most recent 1024 sa
 
 Patches support up to 32 modules and eight voices. The first **MIDI / Note** module sets the voice mode: **Poly**, **Mono** (last-note priority; releasing a key returns to the one still held) or **Legato** (a new key while one is held keeps the envelopes running), with **glide** time and whether glide happens **Always** or only between overlapping notes. These knobs, and the arpeggiator's, are patch settings and take no cable. A structural edit resets the voices. Turning a knob or changing a macro keeps them running. Each cable carries one signal. Connect both Audio output inputs for stereo.
 
+### Multi-stage Envelope (MSEG)
+
+Add Multi-stage Envelope, connect MIDI Gate and route Out to a VCA gain or a filter cutoff. Draw on the graph or use the nine sliders. Points have equal spacing and linear interpolation. Duration uses seconds or host beats. While held repeats from the key press and finishes the current cycle on release. Match the first and last points for seamless loops. Set the last point to zero for one-shots.
+
 ### Signal conventions
 
 Type an exact value next to a numeric slider or macro. Press Enter or leave the field to apply it, or press Escape to cancel. Values stay within the control's range. A parameter driven by a cable can be edited again after unplugging it.

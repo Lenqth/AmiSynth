@@ -300,6 +300,14 @@ export const MODULAR_TYPES = Object.freeze({
       curve: { min: -1, max: 1, default: 0, step: 0.01 },
       loop: { min: 0, max: 1, default: 0, step: 1, choices: ['One shot', 'Loop'] },
     } },
+  mseg: { label: 'Multi-stage Envelope', category: 'Modulation', keywords: 'mseg shape draw envelope loop gate sync',
+    inputs: ['gate'], outputs: ['out'], params: {
+      duration: { min: 0.02, max: 16, default: 1, step: 0.01 },
+      sync: { min: 0, max: 1, default: 0, step: 1, choices: ['Seconds', 'Beats'], fixed: true },
+      loop: { min: 0, max: 1, default: 0, step: 1, choices: ['One shot', 'While held'], fixed: true },
+      ...Object.fromEntries([0, 1, 0.64, 0.42, 0.74, 0.5, 0.34, 0.17, 0].map((value, i) =>
+        ['point' + i, { min: 0, max: 1, default: value, step: 0.01, fixed: true }])),
+    } },
   slew: { label: 'Slew / Glide', category: 'Modulation', keywords: 'portamento lag smooth glide',
     inputs: ['in'], outputs: ['out'], params: {
       rise: { min: 0, max: 5, default: 0.05, step: 0.001 },
@@ -610,7 +618,7 @@ const FX_TYPES = new Set(['echo', 'chorus', 'reverb', 'guitarAmp', 'soundboard',
 
 const LINE_TYPES = new Set(['string', 'physString', 'physMesh', 'synthNoise', 'comb', 'reedPipe']);
 // Modules that ring on after their gate falls; a released voice lives until they are quiet.
-const RINGING_TYPES = new Set(['drumKit', 'adsr', 'functionGen', 'string', 'physString', 'physBowed', 'physWind', 'physBrass', 'physPiano', 'physMesh', 'modal', 'bowed', 'reedPipe', 'mallet']);
+const RINGING_TYPES = new Set(['drumKit', 'adsr', 'mseg', 'functionGen', 'string', 'physString', 'physBowed', 'physWind', 'physBrass', 'physPiano', 'physMesh', 'modal', 'bowed', 'reedPipe', 'mallet']);
 const QUANTIZER_SCALES = [0xfff, 0xab5, 0x5ad, 0x295, 0x4a9];
 
 const searchWords = text => text.normalize('NFKC').toLowerCase().split(/[^\p{L}\p{M}\p{N}&]+/u).filter(Boolean);
@@ -3090,6 +3098,21 @@ function sampleNode(s, v, i) {
         }
       }
       sig.out = Math.pow(st.phase, Math.pow(4, parameter(v, n, 'curve')));
+      break;
+    }
+    case 'mseg': {
+      const gate = read(v, n, 'gate', Number(v.held)) > 0;
+      if (gate && !st.ready) { st.phase = 0; st.mode = 1; }
+      st.ready = gate;
+      if (!st.mode) { sig.out = 0; break; }
+      const x = st.phase * 8, index = Math.min(7, Math.floor(x));
+      const a = n.params['point' + index], b = n.params['point' + (index + 1)];
+      sig.out = a + (b - a) * (x - index);
+      st.phase += (n.params.sync ? s.host.bpm / 60 : 1) / (parameter(v, n, 'duration') * s.sampleRate);
+      if (st.phase >= 1) {
+        if (n.params.loop && gate) st.phase %= 1;
+        else st.mode = 0;
+      }
       break;
     }
     case 'slew': {

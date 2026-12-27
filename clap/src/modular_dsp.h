@@ -254,7 +254,7 @@ inline Graph compile(Json &patch, Macros &macros) {
         const int index = audible[i];
         // Modules that ring on after their gate falls keep a released voice alive until quiet.
         const auto type = graph.nodes[index].type;
-        if (type == Type::adsr || type == Type::functionGen || type == Type::string || type == Type::physString || type == Type::physBowed || type == Type::physWind || type == Type::physBrass || type == Type::physPiano || type == Type::physMesh ||
+        if (type == Type::adsr || type == Type::mseg || type == Type::functionGen || type == Type::string || type == Type::physString || type == Type::physBowed || type == Type::physWind || type == Type::physBrass || type == Type::physPiano || type == Type::physMesh ||
             type == Type::modal || type == Type::bowed || type == Type::reedPipe || type == Type::drumKit)
             graph.envelopes[graph.envelope_count++] = index;
         if (type == Type::drumVoice || type == Type::mallet) graph.envelopes[graph.envelope_count++] = index;
@@ -1653,6 +1653,21 @@ struct Engine {
                 }
             }
             sig[0] = std::pow(st.phase, std::pow(4.0, p[2]));
+            break;
+        }
+        case Type::mseg: {
+            const bool gate = read(v, n, 0, v.held) > 0;
+            if (gate && !st.ready) { st.phase = 0; st.mode = 1; }
+            st.ready = gate;
+            if (!st.mode) { sig[0] = 0; break; }
+            const double x = st.phase * 8;
+            const int i = std::min(7, int(x));
+            sig[0] = p[3+i] + (p[4+i] - p[3+i]) * (x - i);
+            st.phase += (p[1] ? host.bpm / 60 : 1) / (p[0] * rate);
+            if (st.phase >= 1) {
+                if (p[2] && gate) st.phase = std::fmod(st.phase, 1.0);
+                else st.mode = 0;
+            }
             break;
         }
         case Type::slew: {
