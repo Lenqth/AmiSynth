@@ -933,7 +933,7 @@
             <button type="button" class="resonance-button" aria-label="Edit resonance table for {n.id}"
               aria-expanded={modalId === n.id} onclick={() => editModes(n)}>{n.modalTable ? 'Edit custom resonance' : 'Edit resonance'}</button>
           {/if}
-          {#if n.type === 'sampler'}
+          {#if n.type === 'sampler' || n.type === 'granular'}
             <label class="sample-load">WAV · up to 1.31 s total
               <input type="file" accept=".wav,audio/wav" onchange={e => loadSample(e, n)} />
             </label>

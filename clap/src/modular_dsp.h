@@ -146,7 +146,7 @@ inline Graph compile(Json &patch, Macros &macros) {
             }
             saved["grid"] = node.grid;
         }
-        if (node.type == Type::sampler && n.contains("pcm")) {
+        if ((node.type == Type::sampler || node.type == Type::granular) && n.contains("pcm")) {
             const auto &data = n.at("pcm").get_ref<const std::string &>();
             if (data.empty() || data.size() > 56000 || data.size() % 4)
                 throw std::invalid_argument("Invalid sampler PCM");
@@ -289,7 +289,7 @@ inline Graph compile(Json &patch, Macros &macros) {
         const int index = audible[i];
         // Modules that ring on after their gate falls keep a released voice alive until quiet.
         const auto type = graph.nodes[index].type;
-        if (type == Type::adsr || type == Type::sampler || type == Type::mseg || type == Type::functionGen || type == Type::string || type == Type::physString || type == Type::physBowed || type == Type::physWind || type == Type::physBrass || type == Type::physPiano || type == Type::physMesh ||
+        if (type == Type::adsr || type == Type::granular || type == Type::sampler || type == Type::mseg || type == Type::functionGen || type == Type::string || type == Type::physString || type == Type::physBowed || type == Type::physWind || type == Type::physBrass || type == Type::physPiano || type == Type::physMesh ||
             type == Type::modal || type == Type::bowed || type == Type::reedPipe || type == Type::drumKit)
             graph.envelopes[graph.envelope_count++] = index;
         if (type == Type::drumVoice || type == Type::mallet) graph.envelopes[graph.envelope_count++] = index;
@@ -1545,6 +1545,43 @@ struct Engine {
             st.ic2 = 2 * lp - st.ic2;
             const double out = mode == 0 ? lp : mode == 1 ? hp : mode == 2 ? bp : lp + hp;
             sig[0] = std::isfinite(out) ? std::clamp(out, -16.0, 16.0) : 0.0;
+            break;
+        }
+        case Type::granular: {
+            const int length = n.sample_count;
+            if (!length) { sig[0] = 0; break; }
+            const auto *data = graph.pcm.data() + n.sample_start;
+            const bool gate = read(v, n, 1, v.held) > 0;
+            if (gate && !st.ready) {
+                st.mode = 1;
+                st.phase = 0;
+                st.y1[0] = 1;
+                st.y1[1] = 0.5;
+                st.y2[1] = std::fmod(p[1], 1.0);
+            }
+            st.ready = gate;
+            const double semis = std::clamp(read(v, n, 0, 60) - p[0], -72.0, 72.0);
+            const double increment = 16000 / (length * rate);
+            const double pitch = increment * std::exp2(semis / 12);
+            const double step = 1000 / (p[2] * rate);
+            double sum = 0;
+            for (int k = 0; k < 2; k++) {
+                if (st.y1[k] >= 1) {
+                    st.y1[k] = std::fmod(st.y1[k], 1.0);
+                    st.y2[k] = std::fmod(st.phase + p[1], 1.0);
+                }
+                const double x = st.y2[k] * length;
+                const int pos = int(x);
+                const double a = data[pos], b = data[(pos + 1) % length];
+                sum += (a + (b - a) * (x - pos)) * (0.5 - 0.5 * std::cos(2 * kPi * st.y1[k]));
+                st.y1[k] += step;
+                st.y2[k] = std::fmod(st.y2[k] + pitch, 1.0);
+            }
+            st.phase += increment * p[3];
+            st.phase -= std::floor(st.phase);
+            st.env = std::clamp(st.env + (gate ? 200.0 : -30.0) / rate, 0.0, 1.0);
+            if (!st.env && !gate) st.mode = 0;
+            sig[0] = sum * st.env * p[4] / 32768;
             break;
         }
         case Type::sampler: {

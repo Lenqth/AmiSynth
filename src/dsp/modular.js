@@ -102,6 +102,14 @@ export const MODULAR_TYPES = Object.freeze({
       // Where each note's cycle starts; spread copies so they do not start in step.
       phase: { min: 0, max: 1, default: 0, step: 0.01 },
     } },
+  granular: { label: 'Granular', category: 'Sources', keywords: 'grain stretch sample freeze wav',
+    inputs: ['pitch', 'gate'], outputs: ['out'], params: {
+      root: { min: 0, max: 127, default: 60, step: 1 },
+      position: { min: 0, max: 1, default: 0.03, step: 0.001 },
+      size: { min: 8, max: 300, default: 82, step: 0.1 },
+      speed: { min: -2, max: 2, default: 0.32, step: 0.01 },
+      level: { min: 0, max: 1, default: 0.7, step: 0.01 },
+    } },
   sampler: { label: 'Sampler', category: 'Sources', keywords: 'wav pcm sample one shot loop',
     inputs: ['pitch', 'gate'], outputs: ['out'], params: {
       root: { min: 0, max: 127, default: 60, step: 1 },
@@ -668,7 +676,7 @@ const FX_TYPES = new Set(['echo', 'chorus', 'reverb', 'guitarAmp', 'soundboard',
 
 const LINE_TYPES = new Set(['string', 'physString', 'physMesh', 'synthNoise', 'comb', 'reedPipe']);
 // Modules that ring on after their gate falls; a released voice lives until they are quiet.
-const RINGING_TYPES = new Set(['drumKit', 'adsr', 'sampler', 'mseg', 'functionGen', 'string', 'physString', 'physBowed', 'physWind', 'physBrass', 'physPiano', 'physMesh', 'modal', 'bowed', 'reedPipe', 'mallet']);
+const RINGING_TYPES = new Set(['drumKit', 'adsr', 'granular', 'sampler', 'mseg', 'functionGen', 'string', 'physString', 'physBowed', 'physWind', 'physBrass', 'physPiano', 'physMesh', 'modal', 'bowed', 'reedPipe', 'mallet']);
 const QUANTIZER_SCALES = [0xfff, 0xab5, 0x5ad, 0x295, 0x4a9];
 
 const searchWords = text => text.normalize('NFKC').toLowerCase().split(/[^\p{L}\p{M}\p{N}&]+/u).filter(Boolean);
@@ -760,7 +768,7 @@ export function modularRackPoint(node, index) {
 function modularCardHeight(type) {
   const def = MODULAR_TYPES[type];
   const controls = type === 'beatGrid' ? 185 : 74 * Object.keys(def.params).length;
-  return 110 + controls + 32 * Math.max(def.inputs.length, def.outputs.length) + (type === 'modal' ? 36 : type === 'sampler' ? 100 : 0);
+  return 110 + controls + 32 * Math.max(def.inputs.length, def.outputs.length) + (type === 'modal' ? 36 : (type === 'sampler' || type === 'granular') ? 100 : 0);
 }
 
 /** Conservative space for the card header, knob rows, jack rows, and custom editors. */
@@ -1444,7 +1452,7 @@ export function compileModularPatch(raw) {
       const value = Array.isArray(n.grid) ? n.grid[i] : n.params?.['step' + (i + 1)];
       return Number.isFinite(value) ? Math.round(clamp(value, 0, (1 << BEAT_GRID_LANES.length) - 1)) : 0;
     }) : undefined;
-    const pcm = n.type === 'sampler' ? n.pcm : undefined;
+    const pcm = n.type === 'sampler' || n.type === 'granular' ? n.pcm : undefined;
     let samples;
     if (pcm !== undefined) {
       if (typeof pcm !== 'string' || !pcm.length || pcm.length > 56000 || pcm.length % 4 ||
@@ -3023,6 +3031,40 @@ function sampleNode(s, v, i) {
       st.ic1 = 2 * bp - st.ic1; st.ic2 = 2 * lp - st.ic2;
       const out = mode === 0 ? lp : mode === 1 ? hp : mode === 2 ? bp : lp + hp;
       sig.out = Number.isFinite(out) ? clamp(out, -16, 16) : 0;
+      break;
+    }
+    case 'granular': {
+      const data = n.samples;
+      if (!data) { sig.out = 0; break; }
+      const gate = read(v, n, 'gate', Number(v.held)) > 0;
+      if (gate && !st.ready) {
+        st.mode = 1;
+        st.phase = 0;
+        st.y1[0] = 1;
+        st.y1[1] = 0.5;
+        st.y2[1] = parameter(v, n, 'position') % 1;
+      }
+      st.ready = gate;
+      const semis = clamp(read(v, n, 'pitch', 60) - parameter(v, n, 'root'), -72, 72);
+      const increment = 16000 / (data.length * s.sampleRate);
+      const pitch = increment * Math.pow(2, semis / 12);
+      const step = 1000 / (parameter(v, n, 'size') * s.sampleRate);
+      let sum = 0;
+      for (let k = 0; k < 2; k++) {
+        if (st.y1[k] >= 1) {
+          st.y1[k] %= 1;
+          st.y2[k] = (st.phase + parameter(v, n, 'position')) % 1;
+        }
+        const x = st.y2[k] * data.length, i = Math.floor(x);
+        const a = data[i], b = data[(i + 1) % data.length];
+        sum += (a + (b - a) * (x - i)) * (0.5 - 0.5 * Math.cos(TAU * st.y1[k]));
+        st.y1[k] += step;
+        st.y2[k] = (st.y2[k] + pitch) % 1;
+      }
+      st.phase = hostPhase(st.phase + increment * parameter(v, n, 'speed'));
+      st.env = clamp(st.env + (gate ? 200 : -30) / s.sampleRate, 0, 1);
+      if (!st.env && !gate) st.mode = 0;
+      sig.out = sum * st.env * parameter(v, n, 'level');
       break;
     }
     case 'sampler': {

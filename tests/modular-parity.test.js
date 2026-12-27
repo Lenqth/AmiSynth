@@ -587,6 +587,14 @@ PATCHES['Sampler playback'] = voice([
   { from: 'sample', port: 'out', to: 'out', input: 'audio' },
 ]);
 
+PATCHES['Granular reverse scan'] = voice([
+  { id: 'sample', type: 'granular', pcm: clipBytes.toString('base64'), params: { speed: -0.4, size: 39 } },
+], [
+  { from: 'note', port: 'pitch', to: 'sample', input: 'pitch' },
+  { from: 'note', port: 'gate', to: 'sample', input: 'gate' },
+  { from: 'sample', port: 'out', to: 'out', input: 'audio' },
+]);
+
 PATCHES['Beat ramp'] = voice([
   { id: 'shape', type: 'functionGen', params: { sync: 1, rise: 0.25, fall: 0.5 } },
 ], [

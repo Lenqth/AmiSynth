@@ -48,6 +48,10 @@ Per-voice peak compressor with threshold and makeup in dB, attack and release in
 
 Load a short WAV on the Sampler card. The browser downmixes to mono and converts to 16 kHz, 16-bit PCM. The patch includes the audio. A patch can hold 21,000 frames (1.31 seconds total) within 64 KiB. Longer files are rejected. Connect MIDI Gate and Pitch, then connect Out to a VCA or output. Root sets the original pitch. Start sets the playback offset. Loop repeats while the gate is high and finishes the current pass on release. For seamless repeating sounds, prepare matching loop endpoints.
 
+### Granular
+
+Load a WAV as for Sampler. Hold MIDI Gate to scan the sample with two overlapping Hann windows. Size controls grain length in milliseconds. Speed sets the scan rate independently of keyboard pitch. Set Speed to zero and modulate Position to scrub a frozen texture. Negative Speed scans backwards while each grain plays forwards.
+
 ### Signal conventions
 
 Type an exact value next to a numeric slider or macro. Press Enter or leave the field to apply it, or press Escape to cancel. Values stay within the control's range. A parameter driven by a cable can be edited again after unplugging it.
