@@ -24,6 +24,10 @@ Add Multi-stage Envelope, connect MIDI Gate and route Out to a VCA gain or a fil
 
 Insert between VCA and output for a pumping envelope without a sidechain input. Beats sets the interval, Recover the fraction before full gain, Curve the rise shape and Depth the dip. Phase follows transport while playing and runs locally when stopped.
 
+### FM Operator
+
+A sine carrier with an internal sine phase modulator. Ratio and Mod Ratio follow the input pitch. Feed an envelope to Index to scale the modulation depth. PM accepts another oscillator in radians. High ratios and depths can produce aliasing.
+
 ### Signal conventions
 
 Type an exact value next to a numeric slider or macro. Press Enter or leave the field to apply it, or press Escape to cancel. Values stay within the control's range. A parameter driven by a cable can be edited again after unplugging it.

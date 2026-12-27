@@ -536,6 +536,13 @@ PATCHES['Motion Volume Shaper'] = voice([
   { from: 'unit', port: 'out', to: 'out', input: 'audio' },
 ]);
 
+PATCHES['Motion FM Operator'] = voice([
+  { id: 'unit', type: 'fmOperator', params: {"modRatio":3.51} },
+], [
+  { from: 'note', port: 'pitch', to: 'unit', input: 'pitch' },
+  { from: 'unit', port: 'out', to: 'out', input: 'audio' },
+]);
+
 PATCHES['Beat ramp'] = voice([
   { id: 'shape', type: 'functionGen', params: { sync: 1, rise: 0.25, fall: 0.5 } },
 ], [
