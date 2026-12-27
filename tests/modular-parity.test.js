@@ -194,6 +194,17 @@ const PATCHES = {
     { from: 'follow', port: 'out', to: 'duck', input: 'gain' },
     { from: 'duck', port: 'out', to: 'out', input: 'audio' },
   ]),
+  'mallet impact timing, noise and force': voice([
+    { id: 'hammer', type: 'mallet', params: { rebound: 0.55, gapMs: 60, texture: 0.8 } },
+    { id: 'sum', type: 'mix', params: { a: 0.7, b: 0.3 } },
+  ], [
+    { from: 'note', port: 'velocity', to: 'hammer', input: 'velocity' },
+    { from: 'note', port: 'pitch', to: 'hammer', input: 'pitch' },
+    { from: 'hammer', port: 'hit', to: 'sum', input: 'a' },
+    { from: 'hammer', port: 'force', to: 'sum', input: 'b' },
+    { from: 'sum', port: 'out', to: 'out', input: 'audio' },
+    { from: 'hammer', port: 'noise', to: 'out', input: 'right' },
+  ]),
   'bow contact noise and slip outputs': voice([
     { id: 'bow', type: 'bowed', params: { rosin: 0.63, pressure: 3.4 } },
   ], [
@@ -284,6 +295,30 @@ PATCHES['Beat Grid exercises four output lanes and columns beyond eight'] = fast
 
 // Controllers sent during the parity notes, per patch name.
 const MIDI = {};
+for (const name of ['Bow Grain', 'Shivering Bow', 'Chamber Bow', 'Low Bow Cello']) {
+  const key = 'bow pressure: ' + name;
+  PATCHES[key] = MODULAR_PRESETS.find(p => p.name === name).patch();
+  MIDI[key] = [
+    { at: 2500, data: [0xd0, 63, 0] },
+    { at: 5000, data: [0xd0, 127, 0] },
+  ];
+}
+const TUNED_PLUCK = 'tuned pluck crosses integer delay boundaries while bending';
+PATCHES[TUNED_PLUCK] = voice([
+  { id: 'pluck', type: 'string', params: { lossModel: 1, decay: 2, pickPosition: 0.38 } },
+  { id: 'lfo', type: 'lfo', params: { rate: 4.7, depth: 0.55 } },
+  { id: 'pitch', type: 'mix', params: { a: 1, b: 1 } },
+], [
+  { from: 'note', port: 'pitch', to: 'pitch', input: 'a' },
+  { from: 'lfo', port: 'out', to: 'pitch', input: 'b' },
+  { from: 'pitch', port: 'out', to: 'pluck', input: 'pitch' },
+  { from: 'note', port: 'gate', to: 'pluck', input: 'gate' },
+  { from: 'pluck', port: 'out', to: 'out', input: 'audio' },
+]);
+MIDI[TUNED_PLUCK] = [
+  { at: 750, data: [0xe0, 0, 32] },
+  { at: 2600, data: [0xe0, 0, 115] },
+];
 const RINGING = 'modal pitch bends and unpatched string and modal gates under sustain';
 PATCHES[RINGING] = voice([
   { id: 'metal', type: 'modal', params: { material: 4, decay: 2, release: 0.08 } },

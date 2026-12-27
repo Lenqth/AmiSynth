@@ -131,6 +131,17 @@ export const MODULAR_TYPES = Object.freeze({
       level: { min: 0, max: 1, default: 0.6, step: 0.01 },
       pickPosition: { min: 0, max: 0.5, default: 0, step: 0.001 },
       pickNoise: { min: 0, max: 1, default: 0.65, step: 0.01 },
+      lossModel: { min: 0, max: 1, default: 0, step: 1, choices: ['Classic', 'Tuned'], fixed: true },
+    } },
+  mallet: { label: 'Mallet Exciter', category: 'Physical', keywords: 'percussion mallet impulse hammer felt strike contact bounce rebound noise',
+    inputs: ['trigger', 'velocity', 'pitch'], outputs: ['out', 'force', 'noise', 'hit'], params: {
+      contactMs: { min: 0.1, max: 12, default: 1.6, step: 0.01 },
+      hardness: { min: 0, max: 1, default: 0.55, step: 0.01 },
+      texture: { min: 0, max: 1, default: 0.15, step: 0.01 },
+      rebound: { min: 0, max: 0.8, default: 0, step: 0.01 },
+      gapMs: { min: 5, max: 250, default: 65, step: 1 },
+      tracking: { min: 0, max: 1, default: 0.7, step: 0.01 },
+      level: { min: 0, max: 1, default: 1, step: 0.01 },
     } },
   physString: { label: 'Physical String', category: 'Physical',
     keywords: 'karplus strong guitar bass harp harpsichord koto pick damping hammer physical model',
@@ -229,6 +240,7 @@ export const MODULAR_TYPES = Object.freeze({
       level: { min: 0, max: 1, default: 0.5, step: 0.01 },
       hardness: { min: 0, max: 1, default: 1, step: 0.001 },
       strikePosition: { min: 0, max: 0.5, default: 0, step: 0.001 },
+      strikeLevel: { min: 0, max: 1, default: 1, step: 0.01 },
     } },
   bowed: { label: 'Bowed String', category: 'Physical', keywords: 'bow violin cello friction waveguide bowed string',
     inputs: ['pitch', 'gate', 'bow'], outputs: ['out', 'grain', 'slip'], params: {
@@ -596,7 +608,7 @@ const FX_TYPES = new Set(['echo', 'chorus', 'reverb', 'guitarAmp', 'soundboard',
 
 const LINE_TYPES = new Set(['string', 'physString', 'physMesh', 'synthNoise', 'comb', 'reedPipe']);
 // Modules that ring on after their gate falls; a released voice lives until they are quiet.
-const RINGING_TYPES = new Set(['drumKit', 'adsr', 'functionGen', 'string', 'physString', 'physBowed', 'physWind', 'physBrass', 'physPiano', 'physMesh', 'modal', 'bowed', 'reedPipe']);
+const RINGING_TYPES = new Set(['drumKit', 'adsr', 'functionGen', 'string', 'physString', 'physBowed', 'physWind', 'physBrass', 'physPiano', 'physMesh', 'modal', 'bowed', 'reedPipe', 'mallet']);
 const QUANTIZER_SCALES = [0xfff, 0xab5, 0x5ad, 0x295, 0x4a9];
 
 const searchWords = text => text.toLowerCase().split(/[^a-z0-9&]+/).filter(Boolean);
@@ -819,9 +831,9 @@ const FACTORY_PATCHES = [
       { from: 'pan', port: 'right', to: 'out', input: 'right' },
     ],
   }) },
-  { name: 'Bow Grain', patch: bowGrain },
+  { name: 'Bow Grain', patch: () => bowGrain({ speed: 0.15, position: 0.16, damping: 0.12, rosin: 0.16 }) },
   { name: 'Low Bow Cello', patch() {
-    const patch = bowGrain({ speed: 0.38, pressure: 3.5, position: 0.2, damping: 0.39 },
+    const patch = bowGrain({ speed: 0.21, pressure: 3.2, position: 0.24, damping: 0.36, rosin: 0.12 },
       { cutoff: 1750, resonance: 0.35 });
     patch.nodes[0].params = { voices: 2, glide: 0.065, glideMode: 1 };
     patch.nodes.push({ id: 'octave', type: 'cv', params: { offset: -12 }, position: { x: 22, y: 442 } });
@@ -830,7 +842,7 @@ const FACTORY_PATCHES = [
     return patch;
   } },
   { name: 'Shivering Bow', patch() {
-    const patch = bowGrain({ speed: 0.33, position: 0.12, damping: 0.2 },
+    const patch = bowGrain({ speed: 0.145, position: 0.18, damping: 0.12, rosin: 0.2 },
       { cutoff: 4400, resonance: 0.32 });
     patch.nodes.push(
       { id: 'shake', type: 'lfo', params: { rate: 5.7 }, position: { x: 22, y: 442 } },
@@ -853,7 +865,7 @@ const FACTORY_PATCHES = [
     nodes: [
       { id: 'note', type: 'midi', position: { x: 22, y: 22 } },
       { id: 'glass', type: 'modal', position: { x: 296, y: 22 },
-        params: { decay: 2.9, release: 1.1, brightness: 0.78, level: 0.32 },
+        params: { decay: 2.9, release: 1.1, brightness: 0.78, hardness: 0.9, level: 0.32 },
         modalTable: [
           { ratio: 1, gain: 0.75, decay: 1.1 },
           { ratio: 1.009, gain: 0.66, decay: 1 },
@@ -866,6 +878,7 @@ const FACTORY_PATCHES = [
     cables: [
       { from: 'note', port: 'pitch', to: 'glass', input: 'pitch' },
       { from: 'note', port: 'gate', to: 'glass', input: 'gate' },
+      { from: 'note', port: 'velocity', to: 'glass', input: 'velocity' },
       { from: 'glass', port: 'out', to: 'out', input: 'audio' },
     ],
   }) },
@@ -915,6 +928,7 @@ const FACTORY_PATCHES = [
       { from: 'seq', port: 'cv', to: 'scale', input: 'pitch' },
       { from: 'scale', port: 'out', to: 'string', input: 'pitch' },
       { from: 'seq', port: 'gate', to: 'string', input: 'gate' },
+      { from: 'note', port: 'velocity', to: 'string', input: 'velocity' },
       { from: 'string', port: 'out', to: 'out', input: 'audio' },
     ],
   }) },
@@ -955,16 +969,29 @@ const FACTORY_PATCHES = [
 FACTORY_PATCHES.push(
   { name: 'Cedar Pluck', category: 'Strings', tags: 'acoustic guitar soundboard wooden body',
     description: 'Body blends in the soundboard. Pick moves the contact from bridge to centre, and Noise adjusts the attack.',
-    patch: () => bodyPreset('string', { decay: 3.8, release: 0.38, brightness: 0.42, level: 0.72 },
+    patch: () => bodyPreset('string', { lossModel: 1, decay: 3.8, release: 0.38, brightness: 0.42, level: 0.72 },
       { model: 0, size: 1.05, damping: 0.48, tone: 0.42 }) },
   { name: 'Chamber Bow', category: 'Strings', tags: 'fiddle violin bow bridge wood',
     description: 'Bowed string with a bright bridge peak. Body blends in the fiddle and Rosin adds friction noise.',
-    patch: () => bodyPreset('bowed', { speed: 0.35, position: 0.16, damping: 0.36, level: 0.45 },
+    patch: () => bodyPreset('bowed', { speed: 0.21, position: 0.22, damping: 0.2, level: 0.48 },
       { model: 1, damping: 0.55, tone: 0.44 }) },
   { name: 'Maple Tom', category: 'Percussion', tags: 'drum tom shell body acoustic wood',
     description: 'A tom with a deep wooden shell. Body blends in the shell modes.',
     patch: () => bodyPreset('drumVoice', { sound: 5, tune: 2, decay: 0.46, tone: 0.38, level: 0.64 },
       { model: 2, size: 1.18, damping: 0.38, tone: 0.35 }) },
+);
+
+FACTORY_PATCHES.push(
+  { name: 'Felt and Wood', category: 'Mallets', tags: 'marimba bar wood mallet felt resonator',
+    description: 'A felt mallet shares its strike between a wooden bar and a hollow resonator. Try Hardness and Rebound.',
+    patch: () => malletPreset({ contactMs: 1.35, texture: 0.26 }, 0.48, 0,
+      { material: 0, decay: 1.7, release: 0.52, brightness: 0.46, strikePosition: 0.29, level: 0.8 },
+      { material: 5, decay: 0.44, release: 0.22, brightness: 0.25, level: 0.32 }) },
+  { name: 'Skipping Glass', category: 'Mallets', tags: 'glass bounce mallet hammer bell',
+    description: 'A hard beater bounces on glass with a slightly detuned second rim. Rebound sets the strength of the repeats.',
+    patch: () => malletPreset({ contactMs: 0.8, gapMs: 105, texture: 0.55 }, 0.88, 0.65,
+      { material: 3, decay: 3.2, release: 1.1, brightness: 0.85, level: 0.54 },
+      { material: 3, decay: 2.6, release: 0.85, brightness: 0.7, level: 0.36 }, 1.004) },
 );
 
 const MANUAL_CATEGORIES = {
@@ -997,6 +1024,39 @@ export function searchModularPresets(query, category = '', subgenre = '') {
   });
 }
 
+function malletPreset(mallet, hardness, rebound, primary, secondary, detune = 1) {
+  const nodes = [
+    { id: 'note', type: 'midi', position: { x: 22, y: 22 } },
+    { id: 'beater', type: 'mallet', params: mallet, position: { x: 296, y: 22 } },
+    { id: 'mix', type: 'mix', params: { a: 0.75, b: 0.65 }, position: { x: 844, y: 22 } },
+    { id: 'out', type: 'output', position: { x: 1118, y: 22 } },
+    { id: 'hard', type: 'macro', position: { x: 22, y: 710 } },
+    { id: 'bounce', type: 'macro', params: { index: 2, to: 0.8 }, position: { x: 296, y: 790 } },
+  ];
+  const cables = [
+    { from: 'note', port: 'gate', to: 'beater', input: 'trigger' },
+    { from: 'note', port: 'pitch', to: 'beater', input: 'pitch' },
+    { from: 'note', port: 'velocity', to: 'beater', input: 'velocity' },
+    { from: 'hard', port: 'out', to: 'beater', input: 'param:hardness' },
+    { from: 'bounce', port: 'out', to: 'beater', input: 'param:rebound' },
+    { from: 'mix', port: 'out', to: 'out', input: 'audio' },
+  ];
+  for (const [i, params] of [primary, secondary].entries()) {
+    const id = i ? 'rim' : 'main';
+    const node = { id, type: 'modal', params: { ...params, strikeLevel: 0 }, position: { x: 570, y: 22 + i * 900 } };
+    if (i && detune !== 1) node.modalTable = modularMaterialTable(params.material)
+      .map(mode => ({ ...mode, ratio: mode.ratio * detune }));
+    nodes.push(node);
+    cables.push(
+      { from: 'note', port: 'pitch', to: id, input: 'pitch' },
+      { from: 'note', port: 'gate', to: id, input: 'gate' },
+      { from: 'beater', port: 'out', to: id, input: 'in' },
+      { from: id, port: 'out', to: 'mix', input: i ? 'b' : 'a' },
+    );
+  }
+  return { nodes, cables, macros: [hardness, rebound], macroNames: ['Hardness', 'Rebound'] };
+}
+
 function bodyPreset(type, source, body) {
   const drum = type === 'drumVoice';
   const patch = {
@@ -1013,7 +1073,7 @@ function bodyPreset(type, source, body) {
       ...(!drum ? [{ from: 'note', port: 'pitch', to: 'source', input: 'pitch' }] : []),
       { from: 'source', port: 'out', to: 'body', input: 'in' },
       { from: 'mix', port: 'out', to: 'body', input: 'param:mix' },
-      { from: 'note', port: 'velocity', to: 'source', input: type === 'bowed' ? 'bow' : 'velocity' },
+      ...(type === 'bowed' ? [] : [{ from: 'note', port: 'velocity', to: 'source', input: 'velocity' }]),
       { from: 'body', port: 'out', to: 'out', input: 'audio' },
     ],
   };
@@ -1027,7 +1087,10 @@ function bodyPreset(type, source, body) {
   if (type === 'string') {
     addControl('Pick', 'pickPosition', 0.32, 0.04, 0.5);
     addControl('Noise', 'pickNoise', 0.38, 0, 1);
-  } else if (type === 'bowed') addControl('Rosin', 'rosin', 0.32, 0, 1);
+  } else if (type === 'bowed') {
+    addControl('Rosin', 'rosin', 0.32, 0, 1);
+    bowDynamics(patch, 'source');
+  }
   return patch;
 }
 
@@ -1036,7 +1099,7 @@ function echoHallPluck() {
   return {
     nodes: [
       { id: 'note', type: 'midi', position: { x: 22, y: 22 } },
-      { id: 'string', type: 'string', params: { decay: 2.4, release: 0.6, brightness: 0.62, level: 0.5 }, position: { x: 296, y: 22 } },
+      { id: 'string', type: 'string', params: { lossModel: 1, decay: 2.4, release: 0.6, brightness: 0.62, level: 0.5 }, position: { x: 296, y: 22 } },
       { id: 'out', type: 'output', params: { level: 0.7 }, position: { x: 570, y: 22 } },
       { id: 'echo', type: 'echo', params: { sync: 1, beats: 2, feedback: 0.42, damping: 0.45, pingPong: 1, mix: 0.35 }, position: { x: 570, y: 200 } },
       { id: 'hall', type: 'reverb', params: { size: 0.82, damping: 0.45, width: 1, mix: 0.32 }, position: { x: 844, y: 200 } },
@@ -1045,6 +1108,7 @@ function echoHallPluck() {
     cables: [
       { from: 'note', port: 'pitch', to: 'string', input: 'pitch' },
       { from: 'note', port: 'gate', to: 'string', input: 'gate' },
+      { from: 'note', port: 'velocity', to: 'string', input: 'velocity' },
       { from: 'string', port: 'out', to: 'out', input: 'audio' },
       { from: 'string', port: 'out', to: 'echo', input: 'left' },
       { from: 'echo', port: 'left', to: 'hall', input: 'left' },
@@ -1138,8 +1202,18 @@ function percussionLayer(first, firstParams, second, secondParams) {
   return { nodes, cables };
 }
 
-function bowGrain(bow = {}, body = { cutoff: 3200, resonance: 0.23 }) {
-  return {
+// Keep bow speed in the stable stick/slip range. Velocity sets gain, aftertouch adds bow speed.
+function bowDynamics(patch, id) {
+  patch.nodes.push({ id: 'speed', type: 'cv', params: { scale: 0.13, offset: 0.87 }, position: { x: 570, y: 810 } });
+  patch.cables.push(
+    { from: 'note', port: 'velocity', to: 'out', input: 'param:level' },
+    { from: 'note', port: 'pressure', to: 'speed', input: 'in' },
+    { from: 'speed', port: 'out', to: id, input: 'bow' },
+  );
+}
+
+function bowGrain(bow, body = { cutoff: 3200, resonance: 0.23 }) {
+  const patch = {
     nodes: [
       { id: 'note', type: 'midi', position: { x: 22, y: 22 } },
       { id: 'bow', type: 'bowed', params: bow, position: { x: 296, y: 22 } },
@@ -1149,11 +1223,12 @@ function bowGrain(bow = {}, body = { cutoff: 3200, resonance: 0.23 }) {
     cables: [
       { from: 'note', port: 'pitch', to: 'bow', input: 'pitch' },
       { from: 'note', port: 'gate', to: 'bow', input: 'gate' },
-      { from: 'note', port: 'velocity', to: 'bow', input: 'bow' },
       { from: 'bow', port: 'out', to: 'body', input: 'audio' },
       { from: 'body', port: 'out', to: 'out', input: 'audio' },
     ],
   };
+  bowDynamics(patch, 'bow');
+  return patch;
 }
 
 // Patches for the physical modules. The Synth ports follow (src/presets/modular.js).
@@ -1169,15 +1244,15 @@ function physicalPresets() {
   });
   return [
     { name: 'Plucked String', patch: () => make({
-      string: ['string', { decay: 3, release: 0.25, brightness: 0.65, level: 0.7 }],
+      string: ['string', { lossModel: 1, decay: 3, release: 0.25, brightness: 0.65, level: 0.7 }],
       body: ['vcf', { cutoff: 5000, resonance: 0.1 }],
     }, 'note.pitch > string.pitch', 'note.gate > string.gate', 'note.velocity > string.velocity', 'string.out > body.audio', 'body.out > out.audio') },
     { name: 'Marimba', patch: () => make({
-      bar: ['modal', { material: 0, decay: 0.9, release: 0.6, brightness: 0.35, level: 0.7 }],
-    }, 'note.pitch > bar.pitch', 'note.gate > bar.gate', 'bar.out > out.audio') },
+      bar: ['modal', { material: 0, decay: 1.2, release: 0.6, brightness: 0.42, hardness: 0.82, level: 0.65 }],
+    }, 'note.pitch > bar.pitch', 'note.gate > bar.gate', 'note.velocity > bar.velocity', 'bar.out > out.audio') },
     { name: 'Church Bell', patch: () => make({
-      bell: ['modal', { material: 4, decay: 6, release: 4, brightness: 0.7, level: 0.45 }],
-    }, 'note.pitch > bell.pitch', 'note.gate > bell.gate', 'bell.out > out.audio') },
+      bell: ['modal', { material: 4, decay: 6, release: 4, brightness: 0.7, hardness: 0.87, level: 0.37 }],
+    }, 'note.pitch > bell.pitch', 'note.gate > bell.gate', 'note.velocity > bell.velocity', 'bell.out > out.audio') },
   ];
 }
 
@@ -3002,6 +3077,47 @@ function sampleNode(s, v, i) {
       sig.out = st.value * parameter(v, n, 'gain');
       break;
     }
+    case 'mallet': {
+      const trigger = read(v, n, 'trigger', Number(v.held)) >= 0.5;
+      if (trigger && !st.ready) {
+        const velocity = clamp(read(v, n, 'velocity', 1), 0, 1);
+        const pitch = clamp(read(v, n, 'pitch', 60), 0, 127);
+        const tracking = Math.pow(2, (60 - pitch) * parameter(v, n, 'tracking') / 12);
+        const hardness = parameter(v, n, 'hardness') * (0.65 + 0.35 * velocity);
+        const ms = parameter(v, n, 'contactMs') * tracking * (1.6 - 1.4 * hardness);
+        st.p0 = Math.max(3, Math.round(s.sampleRate * 0.001 * Math.min(ms, 25)));
+        st.p1 = parameter(v, n, 'texture');
+        st.p2 = parameter(v, n, 'rebound');
+        st.release = s.sampleRate * 0.001 * parameter(v, n, 'gapMs');
+        st.value = velocity;
+        st.mode = velocity > 0 ? 3 : 0; // contacts remaining, including this one
+        st.write = 0;
+        st.prev = 0;
+      }
+      st.ready = trigger;
+      sig.hit = sig.force = sig.noise = 0;
+      if (st.mode > 0) {
+        // Negative write counts the gap until the next contact.
+        if (st.write >= 0) {
+          const level = parameter(v, n, 'level') * st.value;
+          sig.hit = st.write === 0 ? 1 : 0;
+          // Unit-area pulse. Difference the windowed noise to avoid adding a DC impulse.
+          const pulse = st.write === st.p0 ? 0 : (1 - Math.cos(TAU * st.write / st.p0)) / st.p0;
+          const grain = pulse * st.p1 * white(st);
+          sig.force = level * pulse;
+          sig.noise = level * (grain - st.prev);
+          st.prev = grain;
+        }
+        if (++st.write > st.p0) {
+          st.mode = st.p2 > 0 ? st.mode - 1 : 0;
+          st.value *= st.p2;
+          st.write = -Math.round(st.release);
+          st.release *= 0.65;
+        }
+      }
+      sig.out = sig.force + sig.noise;
+      break;
+    }
     case 'drumMap': {
       // Route by the raw key, independently of bend and note expressions.
       for (const port of MODULAR_TYPES.drumMap.outputs) {
@@ -3082,11 +3198,32 @@ function sampleNode(s, v, i) {
       const hz = clamp(440 * Math.pow(2, (read(v, n, 'pitch', 69) - 69) / 12),
         s.sampleRate / (MODULAR_LINE_SAMPLES - 4), s.sampleRate * 0.45);
       const smooth = 0.5 * (1 - brightness);
-      if (st.key[0] !== hz || st.key[1] !== brightness) {
-        st.key[0] = hz; st.key[1] = brightness;
+      const tuned = n.params.lossModel === 1;
+      if (st.key[0] !== hz || st.key[1] !== brightness || st.key[2] !== Number(tuned)) {
+        if (st.key[2] !== Number(tuned)) {
+          st.ic1 = st.ic2 = st.ic3 = 0;
+          st.ready = false;
+        }
+        st.key[0] = hz; st.key[1] = brightness; st.key[2] = Number(tuned);
         const w = TAU * hz / s.sampleRate;
-        const phaseDelay = Math.atan2(smooth * Math.sin(w), 1 - smooth + smooth * Math.cos(w)) / w;
-        st.a1[0] = s.sampleRate / hz - phaseDelay;
+        if (tuned) {
+          // Tune an allpass to the missing fraction of a period, without interpolation losses.
+          const period = s.sampleRate / hz;
+          const whole = period < 3 ? 2 : Math.floor(period - 0.5);
+          const fraction = period - whole;
+          const a = Math.sin((1 - fraction) * w / 2) / Math.sin((1 + fraction) * w / 2);
+          if (st.a1[1] !== whole) st.ready = false;
+          st.a1[0] = period; st.a1[1] = whole; st.a1[2] = a; st.a1[3] = Math.sqrt(1 - a * a);
+          // The loss filter peaks at unity with zero phase at the fundamental.
+          const g = Math.tan(w / 2);
+          const width = Math.tan(Math.PI * Math.min(0.45, 3500 * Math.pow(4, brightness) / s.sampleRate));
+          st.b[0] = g; st.b[1] = 1 / (1 + g * g + width); st.b[2] = width / g;
+          const group = (1 - a * a) / (1 + 2 * a * Math.cos(w) + a * a);
+          st.b[3] = (whole + group + (1 + g * g) / width) / s.sampleRate;
+        } else {
+          const phaseDelay = Math.atan2(smooth * Math.sin(w), 1 - smooth + smooth * Math.cos(w)) / w;
+          st.a1[0] = s.sampleRate / hz - phaseDelay;
+        }
       }
       const delay = st.a1[0];
       if (gate && !st.lastGate) {
@@ -3101,7 +3238,8 @@ function sampleNode(s, v, i) {
         const shift = Math.floor(offset), frac = offset - shift;
         const start = st.write - count;
         line.fill(0);
-        st.prev = 0;
+        st.prev = st.ic1 = st.ic2 = st.ic3 = 0;
+        st.ready = false;
         let f = 0, mean = 0;
         for (let k = 0; k < count; k++) {
           const x = k / count;
@@ -3125,12 +3263,32 @@ function sampleNode(s, v, i) {
         for (let k = 1; k <= count; k++) line[(st.write - k) & MASK] -= mean;
       }
       st.lastGate = gate;
-      const y = lineRead(line, st.write, delay);
-      const filtered = (1 - smooth) * y + smooth * st.prev;
-      st.prev = y;
+      let y, filtered;
+      if (tuned) {
+        const tap = st.write - st.a1[1];
+        if (!st.ready) {
+          // Warm the allpass from the new tap when a bend crosses a whole sample.
+          st.ic1 = 0;
+          for (let k = Math.min(12, MASK - st.a1[1]); k > 0; k--)
+            st.ic1 = st.a1[3] * line[(tap - k) & MASK] - st.a1[2] * st.ic1;
+          st.ready = true;
+        }
+        const sample = line[tap & MASK];
+        y = st.a1[2] * sample + st.a1[3] * st.ic1;
+        st.ic1 = st.a1[3] * sample - st.a1[2] * st.ic1;
+        const band = (st.ic2 + st.b[0] * (y - st.ic3)) * st.b[1];
+        st.ic2 = 2 * band - st.ic2;
+        st.ic3 += 2 * st.b[0] * band;
+        filtered = st.b[2] * band;
+      } else {
+        y = lineRead(line, st.write, delay);
+        filtered = (1 - smooth) * y + smooth * st.prev;
+        st.prev = y;
+      }
       const decay = parameter(v, n, 'decay');
       const t60 = gate ? decay : Math.min(decay, parameter(v, n, 'release'));
-      line[st.write] = clamp(filtered * Math.exp(-LN1000 / (t60 * hz)) + read(v, n, 'excite'), -4, 4);
+      const gain = Math.exp(tuned ? -LN1000 * st.b[3] / t60 : -LN1000 / (t60 * hz));
+      line[st.write] = clamp(filtered * gain + read(v, n, 'excite'), -4, 4);
       st.write = (st.write + 1) & MASK;
       st.amp = Math.max(Math.abs(y), st.amp * 0.9995);
       st.mode = st.amp > 1e-4 ? 1 : 0;
@@ -3743,7 +3901,7 @@ function sampleNode(s, v, i) {
         strike = st.p0 === 1 ? st.value : st.value * (1 - Math.cos(TAU * st.write / st.p0)) / st.p0;
         st.write++;
       }
-      const x = read(v, n, 'in') + strike;
+      const x = read(v, n, 'in') + strike * parameter(v, n, 'strikeLevel');
       let sum = 0;
       for (let k = 0; k < MODULAR_MODES; k++) {
         // Rotate quadrature state so changing pitch cannot add energy to a ringing mode.

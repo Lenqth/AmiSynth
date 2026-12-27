@@ -427,6 +427,19 @@ function stringTone(name, key, velocity, rate = 48000) {
   });
 }
 
+test('physical factory patches respond to playing velocity across strikes and sustained bows', () => {
+  const bows = ['Bow Grain', 'Shivering Bow', 'Chamber Bow', 'Low Bow Cello'];
+  for (const name of [...bows, 'Marimba', 'Church Bell', 'Twin Glass', 'Clockwork Plucks', 'Echo Hall Pluck']) {
+    function energy(velocity) {
+      const samples = stringTone(name, 60, velocity);
+      const window = bows.includes(name) ? samples.subarray(12000) : samples.subarray(0, 4800);
+      return window.reduce((sum, x) => sum + x * x, 0);
+    }
+    const soft = energy(32);
+    assert.ok(soft > 0 && energy(110) > 4 * soft, name);
+  }
+});
+
 test('bowed and plucked presets retain their intended fundamental', () => {
   for (const [name, key, hz, rate] of [
     ['Bow Grain', 69, 440, 48000],
@@ -454,6 +467,34 @@ test('Plucked String responds to velocity and keeps DC out of the sustain', () =
   assert.ok(energy(loud) > 4 * energy(soft));
   const tail = loud.subarray(4800);
   assert.ok(Math.abs(tail.reduce((sum, y) => sum + y, 0) / tail.length) < 0.001);
+});
+
+test('Tuned pluck decay follows the requested fundamental T60 across registers', () => {
+  assert.equal(compileModularPatch(stringPatch()).nodes[1].params.lossModel, 0);
+  for (const [rate, note, brightness] of [[44100, 57, 0], [48000, 81, 1], [48000, 93, 0.45], [96000, 105, 0]]) {
+    const s = {};
+    modular_init(s, rate);
+    modular_set_patch(s, stringPatch({ lossModel: 1, decay: 2, brightness, pickNoise: 0 }));
+    modular_midi(s, 0x90, note, 127);
+    const w = 2 * Math.PI * 440 * 2 ** ((note - 69) / 12) / rate;
+    function measure(seconds) {
+      let x = 0, y = 0;
+      for (let i = 0; i < Math.round(rate * seconds); i++) {
+        modular_render(s);
+        const sample = s.voices[0].signals[1].out;
+        x += sample * Math.cos(w * i);
+        y += sample * Math.sin(w * i);
+      }
+      return Math.hypot(x, y);
+    }
+    measure(0.1);
+    const start = measure(0.1);
+    measure(0.4);
+    const end = measure(0.1);
+    // Two seconds to -60 dB means -15 dB in the half-second between the windows.
+    const db = 20 * Math.log10(end / start);
+    assert.ok(start > 1 && Math.abs(db + 15) < 0.2, [rate, note, brightness, start, db].join(', '));
+  }
 });
 
 test('picking the centre cancels even partials with and without pick noise', () => {
@@ -530,6 +571,60 @@ test('a struck modal resonator rings on after note-off and then frees its voice'
   assert.ok(after > 0.001, 'the bar was cut off at note-off');
   for (let i = 0; i < 96000; i++) modular_render(s);
   assert.ok(s.voices.every(v => !v.active));
+});
+
+test('a mallet delivers normalized pulses with decreasing rebounds after an early release', () => {
+  const s = {};
+  modular_init(s, 48000);
+  modular_set_patch(s, {
+    nodes: [
+      { id: 'mallet', type: 'mallet', params: { hardness: 0, texture: 1, contactMs: 1.25, rebound: 0.5, gapMs: 10 } },
+      { id: 'out', type: 'output' },
+    ],
+    cables: [{ from: 'mallet', port: 'out', to: 'out', input: 'audio' }],
+  });
+  modular_midi(s, 0x90, 60, 127);
+  const hits = [], areas = [], noise = [];
+  let energy = 0;
+  for (let i = 0; i < 1500 && s.voices[0].active; i++) {
+    if (i === 5) modular_midi(s, 0x80, 60, 0);
+    modular_render(s);
+    const sig = s.voices[0].signals[0];
+    if (sig.hit) { hits.push(i); areas.push(0); noise.push(0); }
+    areas[areas.length - 1] += sig.force;
+    noise[noise.length - 1] += sig.noise;
+    energy += sig.noise ** 2;
+    assert.equal(sig.out, sig.force + sig.noise);
+  }
+  // 96-sample raised cosine plus one final sample to finish the differenced noise.
+  assert.deepEqual(hits, [0, 97 + 480, 194 + 480 + 312]);
+  assert.ok(areas.every((area, i) => Math.abs(area - 0.5 ** i) < 1e-10));
+  assert.ok(noise.every(mean => Math.abs(mean) < 1e-10));
+  assert.ok(energy > 0.001);
+  assert.ok(!s.voices[0].active);
+});
+
+test('a shared mallet can be disconnected without leaving a second built-in strike', () => {
+  function render(hardness, connected) {
+    const s = {}, patch = MODULAR_PRESETS.find(p => p.name === 'Felt and Wood').patch();
+    patch.macros[0] = hardness;
+    if (!connected) patch.cables = patch.cables.filter(c => c.from !== 'beater');
+    modular_init(s, 48000);
+    modular_set_patch(s, patch);
+    modular_midi(s, 0x90, 60, 127);
+    let energy = 0, duration = 0;
+    const index = patch.nodes.findIndex(n => n.id === 'beater');
+    for (let i = 0; i < 2400; i++) {
+      modular_render(s);
+      if (s.voices[0].signals[index].force > 0) duration++;
+      energy += s.out_l ** 2;
+    }
+    return { energy, duration };
+  }
+  assert.equal(render(1, false).energy, 0);
+  const hard = render(1, true), soft = render(0, true);
+  assert.ok(hard.energy > 0 && soft.energy > 0);
+  assert.ok(hard.duration < soft.duration / 4);
 });
 
 test('a single modal partial follows pitch bends without changing its decay envelope', () => {
