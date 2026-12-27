@@ -131,6 +131,7 @@ export const MODULAR_TYPES = Object.freeze({
       level: { min: 0, max: 1, default: 0.6, step: 0.01 },
       pickPosition: { min: 0, max: 0.5, default: 0, step: 0.001 },
       pickNoise: { min: 0, max: 1, default: 0.65, step: 0.01 },
+      lossModel: { min: 0, max: 1, default: 0, step: 1, choices: ['Classic', 'Tuned'], fixed: true },
     } },
   mallet: { label: 'Mallet Exciter', category: 'Physical', keywords: 'percussion mallet impulse hammer felt strike contact bounce rebound noise',
     inputs: ['trigger', 'velocity', 'pitch'], outputs: ['out', 'force', 'noise', 'hit'], params: {
@@ -966,7 +967,7 @@ const FACTORY_PATCHES = [
 FACTORY_PATCHES.push(
   { name: 'Cedar Pluck', category: 'Strings', tags: 'acoustic guitar soundboard wooden body',
     description: 'Body blends in the soundboard. Pick moves the contact from bridge to centre, and Noise adjusts the attack.',
-    patch: () => bodyPreset('string', { decay: 3.8, release: 0.38, brightness: 0.42, level: 0.72 },
+    patch: () => bodyPreset('string', { lossModel: 1, decay: 3.8, release: 0.38, brightness: 0.42, level: 0.72 },
       { model: 0, size: 1.05, damping: 0.48, tone: 0.42 }) },
   { name: 'Chamber Bow', category: 'Strings', tags: 'fiddle violin bow bridge wood',
     description: 'Bowed string with a bright bridge peak. Body blends in the fiddle and Rosin adds friction noise.',
@@ -1093,7 +1094,7 @@ function echoHallPluck() {
   return {
     nodes: [
       { id: 'note', type: 'midi', position: { x: 22, y: 22 } },
-      { id: 'string', type: 'string', params: { decay: 2.4, release: 0.6, brightness: 0.62, level: 0.5 }, position: { x: 296, y: 22 } },
+      { id: 'string', type: 'string', params: { lossModel: 1, decay: 2.4, release: 0.6, brightness: 0.62, level: 0.5 }, position: { x: 296, y: 22 } },
       { id: 'out', type: 'output', params: { level: 0.7 }, position: { x: 570, y: 22 } },
       { id: 'echo', type: 'echo', params: { sync: 1, beats: 2, feedback: 0.42, damping: 0.45, pingPong: 1, mix: 0.35 }, position: { x: 570, y: 200 } },
       { id: 'hall', type: 'reverb', params: { size: 0.82, damping: 0.45, width: 1, mix: 0.32 }, position: { x: 844, y: 200 } },
@@ -1226,7 +1227,7 @@ function physicalPresets() {
   });
   return [
     { name: 'Plucked String', patch: () => make({
-      string: ['string', { decay: 3, release: 0.25, brightness: 0.65, level: 0.7 }],
+      string: ['string', { lossModel: 1, decay: 3, release: 0.25, brightness: 0.65, level: 0.7 }],
       body: ['vcf', { cutoff: 5000, resonance: 0.1 }],
     }, 'note.pitch > string.pitch', 'note.gate > string.gate', 'note.velocity > string.velocity', 'string.out > body.audio', 'body.out > out.audio') },
     { name: 'Marimba', patch: () => make({
@@ -3180,11 +3181,32 @@ function sampleNode(s, v, i) {
       const hz = clamp(440 * Math.pow(2, (read(v, n, 'pitch', 69) - 69) / 12),
         s.sampleRate / (MODULAR_LINE_SAMPLES - 4), s.sampleRate * 0.45);
       const smooth = 0.5 * (1 - brightness);
-      if (st.key[0] !== hz || st.key[1] !== brightness) {
-        st.key[0] = hz; st.key[1] = brightness;
+      const tuned = n.params.lossModel === 1;
+      if (st.key[0] !== hz || st.key[1] !== brightness || st.key[2] !== Number(tuned)) {
+        if (st.key[2] !== Number(tuned)) {
+          st.ic1 = st.ic2 = st.ic3 = 0;
+          st.ready = false;
+        }
+        st.key[0] = hz; st.key[1] = brightness; st.key[2] = Number(tuned);
         const w = TAU * hz / s.sampleRate;
-        const phaseDelay = Math.atan2(smooth * Math.sin(w), 1 - smooth + smooth * Math.cos(w)) / w;
-        st.a1[0] = s.sampleRate / hz - phaseDelay;
+        if (tuned) {
+          // Tune an allpass to the missing fraction of a period, without interpolation losses.
+          const period = s.sampleRate / hz;
+          const whole = period < 3 ? 2 : Math.floor(period - 0.5);
+          const fraction = period - whole;
+          const a = Math.sin((1 - fraction) * w / 2) / Math.sin((1 + fraction) * w / 2);
+          if (st.a1[1] !== whole) st.ready = false;
+          st.a1[0] = period; st.a1[1] = whole; st.a1[2] = a; st.a1[3] = Math.sqrt(1 - a * a);
+          // The loss filter peaks at unity with zero phase at the fundamental.
+          const g = Math.tan(w / 2);
+          const width = Math.tan(Math.PI * Math.min(0.45, 3500 * Math.pow(4, brightness) / s.sampleRate));
+          st.b[0] = g; st.b[1] = 1 / (1 + g * g + width); st.b[2] = width / g;
+          const group = (1 - a * a) / (1 + 2 * a * Math.cos(w) + a * a);
+          st.b[3] = (whole + group + (1 + g * g) / width) / s.sampleRate;
+        } else {
+          const phaseDelay = Math.atan2(smooth * Math.sin(w), 1 - smooth + smooth * Math.cos(w)) / w;
+          st.a1[0] = s.sampleRate / hz - phaseDelay;
+        }
       }
       const delay = st.a1[0];
       if (gate && !st.lastGate) {
@@ -3199,7 +3221,8 @@ function sampleNode(s, v, i) {
         const shift = Math.floor(offset), frac = offset - shift;
         const start = st.write - count;
         line.fill(0);
-        st.prev = 0;
+        st.prev = st.ic1 = st.ic2 = st.ic3 = 0;
+        st.ready = false;
         let f = 0, mean = 0;
         for (let k = 0; k < count; k++) {
           const x = k / count;
@@ -3223,12 +3246,32 @@ function sampleNode(s, v, i) {
         for (let k = 1; k <= count; k++) line[(st.write - k) & MASK] -= mean;
       }
       st.lastGate = gate;
-      const y = lineRead(line, st.write, delay);
-      const filtered = (1 - smooth) * y + smooth * st.prev;
-      st.prev = y;
+      let y, filtered;
+      if (tuned) {
+        const tap = st.write - st.a1[1];
+        if (!st.ready) {
+          // Warm the allpass from the new tap when a bend crosses a whole sample.
+          st.ic1 = 0;
+          for (let k = Math.min(12, MASK - st.a1[1]); k > 0; k--)
+            st.ic1 = st.a1[3] * line[(tap - k) & MASK] - st.a1[2] * st.ic1;
+          st.ready = true;
+        }
+        const sample = line[tap & MASK];
+        y = st.a1[2] * sample + st.a1[3] * st.ic1;
+        st.ic1 = st.a1[3] * sample - st.a1[2] * st.ic1;
+        const band = (st.ic2 + st.b[0] * (y - st.ic3)) * st.b[1];
+        st.ic2 = 2 * band - st.ic2;
+        st.ic3 += 2 * st.b[0] * band;
+        filtered = st.b[2] * band;
+      } else {
+        y = lineRead(line, st.write, delay);
+        filtered = (1 - smooth) * y + smooth * st.prev;
+        st.prev = y;
+      }
       const decay = parameter(v, n, 'decay');
       const t60 = gate ? decay : Math.min(decay, parameter(v, n, 'release'));
-      line[st.write] = clamp(filtered * Math.exp(-LN1000 / (t60 * hz)) + read(v, n, 'excite'), -4, 4);
+      const gain = Math.exp(tuned ? -LN1000 * st.b[3] / t60 : -LN1000 / (t60 * hz));
+      line[st.write] = clamp(filtered * gain + read(v, n, 'excite'), -4, 4);
       st.write = (st.write + 1) & MASK;
       st.amp = Math.max(Math.abs(y), st.amp * 0.9995);
       st.mode = st.amp > 1e-4 ? 1 : 0;
