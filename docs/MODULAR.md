@@ -36,6 +36,10 @@ Seven staggered saw oscillators with band-limited edges share one pitch input. B
 
 Sweep Vowel from 0 to 4 through A, E, I, O and U. Shift transposes the three bands. Lower Focus values give narrower resonances. Try a saw or noise input.
 
+### Bitcrusher
+
+Bits sets signed sample resolution and Hold repeats each quantized sample for a number of frames. Mix blends the original back in. Aliasing is intentional.
+
 ### Signal conventions
 
 Type an exact value next to a numeric slider or macro. Press Enter or leave the field to apply it, or press Escape to cancel. Values stay within the control's range. A parameter driven by a cable can be edited again after unplugging it.

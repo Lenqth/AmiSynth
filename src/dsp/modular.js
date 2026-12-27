@@ -433,6 +433,12 @@ export const MODULAR_TYPES = Object.freeze({
       focus: { min: 0.04, max: 0.5, default: 0.16, step: 0.01 },
       mix: { min: 0, max: 1, default: 1, step: 0.01 },
     } },
+  bitCrusher: { label: 'Bitcrusher', category: 'Filters & Effects', keywords: 'lo fi retro digital decimate',
+    inputs: ['audio'], outputs: ['out'], params: {
+      bits: { min: 2, max: 16, default: 5, step: 1 },
+      hold: { min: 1, max: 128, default: 9, step: 1 },
+      mix: { min: 0, max: 1, default: 0.76, step: 0.01 },
+    } },
   ring: { label: 'Multiply / Ring', category: 'Filters & Effects', keywords: 'ring modulator multiplier am product',
     inputs: ['a', 'b'], outputs: ['out'], params: {
       level: { min: 0, max: 2, default: 1, step: 0.01 },
@@ -3274,6 +3280,17 @@ function sampleNode(s, v, i) {
         sum += bp * (1 - 0.25 * band);
       }
       sig.out = x + (sum * k * 1.7 - x) * parameter(v, n, 'mix');
+      break;
+    }
+    case 'bitCrusher': {
+      const x = read(v, n, 'audio');
+      if (st.phase <= 0) {
+        const steps = 2 ** (parameter(v, n, 'bits') - 1);
+        st.value = Math.floor(clamp(x, -1, 1 - 1 / steps) * steps + 0.5) / steps;
+        st.phase = parameter(v, n, 'hold');
+      }
+      st.phase--;
+      sig.out = x + (st.value - x) * parameter(v, n, 'mix');
       break;
     }
     case 'ring': sig.out = read(v, n, 'a') * read(v, n, 'b', 1) * parameter(v, n, 'level'); break;
