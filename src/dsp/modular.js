@@ -613,7 +613,7 @@ const LINE_TYPES = new Set(['string', 'physString', 'physMesh', 'synthNoise', 'c
 const RINGING_TYPES = new Set(['drumKit', 'adsr', 'functionGen', 'string', 'physString', 'physBowed', 'physWind', 'physBrass', 'physPiano', 'physMesh', 'modal', 'bowed', 'reedPipe', 'mallet']);
 const QUANTIZER_SCALES = [0xfff, 0xab5, 0x5ad, 0x295, 0x4a9];
 
-const searchWords = text => text.toLowerCase().split(/[^a-z0-9&]+/).filter(Boolean);
+const searchWords = text => text.normalize('NFKC').toLowerCase().split(/[^\p{L}\p{M}\p{N}&]+/u).filter(Boolean);
 
 /**
  * Modules matching a search, best first. Every query word must start a word of the module's
@@ -1018,8 +1018,14 @@ export const MODULAR_PRESETS = FACTORY_PATCHES.map(({ patch, ...metadata }) => (
   patch: () => layoutFactoryPatch(patch()),
 }));
 
+const presetAliases = new Map(Object.entries({
+  ベース: 'bass', パッド: 'pad', リード: 'lead', プラック: 'pluck',
+  キック: 'kick', スネア: 'snare', ピアノ: 'piano', シンセ: 'synth',
+  ハウス: 'house', テクノ: 'techno', トランス: 'trance', アンビエント: 'ambient',
+}));
+
 export function searchModularPresets(query, category = '', subgenre = '') {
-  const words = searchWords(query);
+  const words = searchWords(query).map(word => presetAliases.get(word) ?? word);
   return MODULAR_PRESETS.flatMap((preset, index) => {
     if (category && preset.category !== category) return [];
     if (subgenre && preset.subgenre !== subgenre) return [];
