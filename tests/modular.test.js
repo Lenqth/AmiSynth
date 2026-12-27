@@ -427,6 +427,19 @@ function stringTone(name, key, velocity, rate = 48000) {
   });
 }
 
+test('physical factory patches respond to playing velocity across strikes and sustained bows', () => {
+  const bows = ['Bow Grain', 'Shivering Bow', 'Chamber Bow', 'Low Bow Cello'];
+  for (const name of [...bows, 'Marimba', 'Church Bell', 'Twin Glass', 'Clockwork Plucks', 'Echo Hall Pluck']) {
+    function energy(velocity) {
+      const samples = stringTone(name, 60, velocity);
+      const window = bows.includes(name) ? samples.subarray(12000) : samples.subarray(0, 4800);
+      return window.reduce((sum, x) => sum + x * x, 0);
+    }
+    const soft = energy(32);
+    assert.ok(soft > 0 && energy(110) > 4 * soft, name);
+  }
+});
+
 test('bowed and plucked presets retain their intended fundamental', () => {
   for (const [name, key, hz, rate] of [
     ['Bow Grain', 69, 440, 48000],

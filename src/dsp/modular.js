@@ -831,9 +831,9 @@ const FACTORY_PATCHES = [
       { from: 'pan', port: 'right', to: 'out', input: 'right' },
     ],
   }) },
-  { name: 'Bow Grain', patch: bowGrain },
+  { name: 'Bow Grain', patch: () => bowGrain({ speed: 0.15, position: 0.16, damping: 0.12, rosin: 0.16 }) },
   { name: 'Low Bow Cello', patch() {
-    const patch = bowGrain({ speed: 0.38, pressure: 3.5, position: 0.2, damping: 0.39 },
+    const patch = bowGrain({ speed: 0.21, pressure: 3.2, position: 0.24, damping: 0.36, rosin: 0.12 },
       { cutoff: 1750, resonance: 0.35 });
     patch.nodes[0].params = { voices: 2, glide: 0.065, glideMode: 1 };
     patch.nodes.push({ id: 'octave', type: 'cv', params: { offset: -12 }, position: { x: 22, y: 442 } });
@@ -842,7 +842,7 @@ const FACTORY_PATCHES = [
     return patch;
   } },
   { name: 'Shivering Bow', patch() {
-    const patch = bowGrain({ speed: 0.33, position: 0.12, damping: 0.2 },
+    const patch = bowGrain({ speed: 0.145, position: 0.18, damping: 0.12, rosin: 0.2 },
       { cutoff: 4400, resonance: 0.32 });
     patch.nodes.push(
       { id: 'shake', type: 'lfo', params: { rate: 5.7 }, position: { x: 22, y: 442 } },
@@ -865,7 +865,7 @@ const FACTORY_PATCHES = [
     nodes: [
       { id: 'note', type: 'midi', position: { x: 22, y: 22 } },
       { id: 'glass', type: 'modal', position: { x: 296, y: 22 },
-        params: { decay: 2.9, release: 1.1, brightness: 0.78, level: 0.32 },
+        params: { decay: 2.9, release: 1.1, brightness: 0.78, hardness: 0.9, level: 0.32 },
         modalTable: [
           { ratio: 1, gain: 0.75, decay: 1.1 },
           { ratio: 1.009, gain: 0.66, decay: 1 },
@@ -878,6 +878,7 @@ const FACTORY_PATCHES = [
     cables: [
       { from: 'note', port: 'pitch', to: 'glass', input: 'pitch' },
       { from: 'note', port: 'gate', to: 'glass', input: 'gate' },
+      { from: 'note', port: 'velocity', to: 'glass', input: 'velocity' },
       { from: 'glass', port: 'out', to: 'out', input: 'audio' },
     ],
   }) },
@@ -927,6 +928,7 @@ const FACTORY_PATCHES = [
       { from: 'seq', port: 'cv', to: 'scale', input: 'pitch' },
       { from: 'scale', port: 'out', to: 'string', input: 'pitch' },
       { from: 'seq', port: 'gate', to: 'string', input: 'gate' },
+      { from: 'note', port: 'velocity', to: 'string', input: 'velocity' },
       { from: 'string', port: 'out', to: 'out', input: 'audio' },
     ],
   }) },
@@ -971,7 +973,7 @@ FACTORY_PATCHES.push(
       { model: 0, size: 1.05, damping: 0.48, tone: 0.42 }) },
   { name: 'Chamber Bow', category: 'Strings', tags: 'fiddle violin bow bridge wood',
     description: 'Bowed string with a bright bridge peak. Body blends in the fiddle and Rosin adds friction noise.',
-    patch: () => bodyPreset('bowed', { speed: 0.35, position: 0.16, damping: 0.36, level: 0.45 },
+    patch: () => bodyPreset('bowed', { speed: 0.21, position: 0.22, damping: 0.2, level: 0.48 },
       { model: 1, damping: 0.55, tone: 0.44 }) },
   { name: 'Maple Tom', category: 'Percussion', tags: 'drum tom shell body acoustic wood',
     description: 'A tom with a deep wooden shell. Body blends in the shell modes.',
@@ -1071,7 +1073,7 @@ function bodyPreset(type, source, body) {
       ...(!drum ? [{ from: 'note', port: 'pitch', to: 'source', input: 'pitch' }] : []),
       { from: 'source', port: 'out', to: 'body', input: 'in' },
       { from: 'mix', port: 'out', to: 'body', input: 'param:mix' },
-      { from: 'note', port: 'velocity', to: 'source', input: type === 'bowed' ? 'bow' : 'velocity' },
+      ...(type === 'bowed' ? [] : [{ from: 'note', port: 'velocity', to: 'source', input: 'velocity' }]),
       { from: 'body', port: 'out', to: 'out', input: 'audio' },
     ],
   };
@@ -1085,7 +1087,10 @@ function bodyPreset(type, source, body) {
   if (type === 'string') {
     addControl('Pick', 'pickPosition', 0.32, 0.04, 0.5);
     addControl('Noise', 'pickNoise', 0.38, 0, 1);
-  } else if (type === 'bowed') addControl('Rosin', 'rosin', 0.32, 0, 1);
+  } else if (type === 'bowed') {
+    addControl('Rosin', 'rosin', 0.32, 0, 1);
+    bowDynamics(patch, 'source');
+  }
   return patch;
 }
 
@@ -1103,6 +1108,7 @@ function echoHallPluck() {
     cables: [
       { from: 'note', port: 'pitch', to: 'string', input: 'pitch' },
       { from: 'note', port: 'gate', to: 'string', input: 'gate' },
+      { from: 'note', port: 'velocity', to: 'string', input: 'velocity' },
       { from: 'string', port: 'out', to: 'out', input: 'audio' },
       { from: 'string', port: 'out', to: 'echo', input: 'left' },
       { from: 'echo', port: 'left', to: 'hall', input: 'left' },
@@ -1196,8 +1202,18 @@ function percussionLayer(first, firstParams, second, secondParams) {
   return { nodes, cables };
 }
 
-function bowGrain(bow = {}, body = { cutoff: 3200, resonance: 0.23 }) {
-  return {
+// Keep bow speed in the stable stick/slip range. Velocity sets gain, aftertouch adds bow speed.
+function bowDynamics(patch, id) {
+  patch.nodes.push({ id: 'speed', type: 'cv', params: { scale: 0.13, offset: 0.87 }, position: { x: 570, y: 810 } });
+  patch.cables.push(
+    { from: 'note', port: 'velocity', to: 'out', input: 'param:level' },
+    { from: 'note', port: 'pressure', to: 'speed', input: 'in' },
+    { from: 'speed', port: 'out', to: id, input: 'bow' },
+  );
+}
+
+function bowGrain(bow, body = { cutoff: 3200, resonance: 0.23 }) {
+  const patch = {
     nodes: [
       { id: 'note', type: 'midi', position: { x: 22, y: 22 } },
       { id: 'bow', type: 'bowed', params: bow, position: { x: 296, y: 22 } },
@@ -1207,11 +1223,12 @@ function bowGrain(bow = {}, body = { cutoff: 3200, resonance: 0.23 }) {
     cables: [
       { from: 'note', port: 'pitch', to: 'bow', input: 'pitch' },
       { from: 'note', port: 'gate', to: 'bow', input: 'gate' },
-      { from: 'note', port: 'velocity', to: 'bow', input: 'bow' },
       { from: 'bow', port: 'out', to: 'body', input: 'audio' },
       { from: 'body', port: 'out', to: 'out', input: 'audio' },
     ],
   };
+  bowDynamics(patch, 'bow');
+  return patch;
 }
 
 // Patches for the physical modules. The Synth ports follow (src/presets/modular.js).
@@ -1231,11 +1248,11 @@ function physicalPresets() {
       body: ['vcf', { cutoff: 5000, resonance: 0.1 }],
     }, 'note.pitch > string.pitch', 'note.gate > string.gate', 'note.velocity > string.velocity', 'string.out > body.audio', 'body.out > out.audio') },
     { name: 'Marimba', patch: () => make({
-      bar: ['modal', { material: 0, decay: 0.9, release: 0.6, brightness: 0.35, level: 0.7 }],
-    }, 'note.pitch > bar.pitch', 'note.gate > bar.gate', 'bar.out > out.audio') },
+      bar: ['modal', { material: 0, decay: 1.2, release: 0.6, brightness: 0.42, hardness: 0.82, level: 0.65 }],
+    }, 'note.pitch > bar.pitch', 'note.gate > bar.gate', 'note.velocity > bar.velocity', 'bar.out > out.audio') },
     { name: 'Church Bell', patch: () => make({
-      bell: ['modal', { material: 4, decay: 6, release: 4, brightness: 0.7, level: 0.45 }],
-    }, 'note.pitch > bell.pitch', 'note.gate > bell.gate', 'bell.out > out.audio') },
+      bell: ['modal', { material: 4, decay: 6, release: 4, brightness: 0.7, hardness: 0.87, level: 0.37 }],
+    }, 'note.pitch > bell.pitch', 'note.gate > bell.gate', 'note.velocity > bell.velocity', 'bell.out > out.audio') },
   ];
 }
 

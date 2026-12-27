@@ -295,6 +295,14 @@ PATCHES['Beat Grid exercises four output lanes and columns beyond eight'] = fast
 
 // Controllers sent during the parity notes, per patch name.
 const MIDI = {};
+for (const name of ['Bow Grain', 'Shivering Bow', 'Chamber Bow', 'Low Bow Cello']) {
+  const key = 'bow pressure: ' + name;
+  PATCHES[key] = MODULAR_PRESETS.find(p => p.name === name).patch();
+  MIDI[key] = [
+    { at: 2500, data: [0xd0, 63, 0] },
+    { at: 5000, data: [0xd0, 127, 0] },
+  ];
+}
 const TUNED_PLUCK = 'tuned pluck crosses integer delay boundaries while bending';
 PATCHES[TUNED_PLUCK] = voice([
   { id: 'pluck', type: 'string', params: { lossModel: 1, decay: 2, pickPosition: 0.38 } },
