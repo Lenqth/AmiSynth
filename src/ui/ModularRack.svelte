@@ -569,6 +569,25 @@
     selected = null;
   }
 
+  const insertTypes = ['vcf', 'formant', 'bitCrusher', 'volumeShaper', 'compressor', 'vca'];
+  async function insertEffect(cable, select) {
+    const type = select.value;
+    select.value = '';
+    if (!type || nodes.length >= 32) return;
+    const id = 'insert_' + crypto.getRandomValues(new Uint32Array(1))[0].toString(16);
+    const next = {
+      ...graph, nodes: [...nodes, { id, type, params: {} }],
+      cables: [...graph.cables.map(c => c === cable ? { ...c, to: id, input: 'audio' } : c),
+        { from: id, port: 'out', to: cable.to, input: cable.input }],
+    };
+    try {
+      if (commit(arrangeModularPatch(next))) {
+        await tick();
+        await zoomToFit();
+      }
+    } catch (e) { error = e.message; }
+  }
+
   function disconnect(id, port) {
     commit({ ...graph, cables: graph.cables.filter(c => c.to !== id || c.input !== port) });
     selected = null;
@@ -1092,6 +1111,13 @@
       <div class="modular-cable" style:border-color={signalColors[signalKinds[i]]}>
         <small>{signalKinds[i]}</small>
         <code>{c.from}.{c.port} → {c.to}.{c.input}</code>
+        {#if signalKinds[i] === 'Audio' && !MODULAR_TYPES[nodes.find(n => n.id === c.from).type].global}
+          <select aria-label="Insert before {c.to} {c.input}" disabled={nodes.length >= 32}
+            onchange={e => insertEffect(c, e.currentTarget)}>
+            <option value="">Insert…</option>
+            {#each insertTypes as type}<option value={type}>{MODULAR_TYPES[type].label}</option>{/each}
+          </select>
+        {/if}
         <button onclick={() => disconnect(c.to, c.input)}
           aria-label="Disconnect {c.to} input {c.input}">×</button>
       </div>
