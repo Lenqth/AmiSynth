@@ -240,13 +240,14 @@ export const MODULAR_TYPES = Object.freeze({
       rosin: { min: 0, max: 1, default: 0, step: 0.01 },
     } },
   reedPipe: { label: 'Reed Pipe', category: 'Physical', keywords: 'winds clarinet reed breath bore waveguide',
-    inputs: ['pitch', 'gate', 'breath'], outputs: ['out'], params: {
+    inputs: ['pitch', 'gate', 'breath', 'velocity'], outputs: ['out', 'tone', 'air'], params: {
       pressure: { min: 0, max: 1, default: 0.56, step: 0.01 },
       embouchure: { min: 0, max: 1, default: 0.5, step: 0.01 },
       brightness: { min: 0, max: 1, default: 0.55, step: 0.01 },
       attack: { min: 0.005, max: 0.4, default: 0.045, step: 0.001 },
       noise: { min: 0, max: 1, default: 0.16, step: 0.01 },
       level: { min: 0, max: 1, default: 0.62, step: 0.01 },
+      tongue: { min: 0, max: 1, default: 0, step: 0.01 },
     } },
   body: { label: 'Body Resonance', category: 'Physical', keywords: 'soundboard violin fiddle guitar drum shell acoustic body resonance cavity wood',
     inputs: ['in'], outputs: ['out', 'wet'], params: {
@@ -842,7 +843,8 @@ const FACTORY_PATCHES = [
     return patch;
   } },
   ...physicalPresets(),
-  { name: 'Velvet Reed', patch: velvetReed },
+  { name: 'Velvet Reed', patch: velvetReed, tags: 'clarinet reed wind legato tongue pressure aftertouch',
+    description: 'Breath shapes pressure and level. Tongue accents each phrase. Add vibrato with the wheel and brightness with pressure.' },
   { name: 'Cowbell and Shaker', patch: () => percussionLayer('bell', { sound: 7, level: 0.7 },
     'shaker', { sound: 8, level: 0.48 }) },
   { name: 'Rim and Cymbal', patch: () => percussionLayer('rim', { sound: 6, level: 0.7 },
@@ -1086,20 +1088,34 @@ function expressiveLead() {
 }
 
 function velvetReed() {
+  // The nonlinear reed stops oscillating at both extremes. Keep it speaking and shape loudness separately.
   return {
     nodes: [
       { id: 'note', type: 'midi', params: { voices: 2 }, position: { x: 22, y: 22 } },
-      { id: 'pressure', type: 'macro', params: { from: 0.42, to: 0.95 }, position: { x: 22, y: 442 } },
-      { id: 'reed', type: 'reedPipe', params: { brightness: 0.43, attack: 0.034 }, position: { x: 296, y: 22 } },
-      { id: 'out', type: 'output', position: { x: 570, y: 22 } },
+      { id: 'vibrato', type: 'lfo', params: { rate: 5.4 }, position: { x: 296, y: 22 } },
+      { id: 'pitch', type: 'mix', params: { a: 1, b: 0.18 }, position: { x: 570, y: 22 } },
+      { id: 'reed', type: 'reedPipe', params: { attack: 0.034 }, position: { x: 844, y: 22 } },
+      { id: 'out', type: 'output', position: { x: 1118, y: 22 } },
+      { id: 'brightness', type: 'cv', params: { offset: 0.43, scale: 0.48 }, position: { x: 296, y: 490 } },
+      { id: 'pressure', type: 'macro', params: { from: 0.7, to: 0.87 }, position: { x: 22, y: 710 } },
+      { id: 'level', type: 'macro', params: { from: 0.18, to: 0.82 }, position: { x: 296, y: 850 } },
+      { id: 'tongue', type: 'macro', params: { index: 2 }, position: { x: 570, y: 710 } },
     ],
     cables: [
-      { from: 'note', port: 'pitch', to: 'reed', input: 'pitch' },
+      { from: 'note', port: 'pitch', to: 'pitch', input: 'a' },
+      { from: 'note', port: 'mod', to: 'vibrato', input: 'param:depth' },
+      { from: 'vibrato', port: 'out', to: 'pitch', input: 'b' },
+      { from: 'pitch', port: 'out', to: 'reed', input: 'pitch' },
       { from: 'note', port: 'gate', to: 'reed', input: 'gate' },
+      { from: 'note', port: 'velocity', to: 'reed', input: 'velocity' },
+      { from: 'note', port: 'pressure', to: 'brightness', input: 'in' },
+      { from: 'brightness', port: 'out', to: 'reed', input: 'param:brightness' },
       { from: 'pressure', port: 'out', to: 'reed', input: 'breath' },
+      { from: 'level', port: 'out', to: 'reed', input: 'param:level' },
+      { from: 'tongue', port: 'out', to: 'reed', input: 'param:tongue' },
       { from: 'reed', port: 'out', to: 'out', input: 'audio' },
     ],
-    macros: [0.52], macroNames: ['Breath'],
+    macros: [0.52, 0.46], macroNames: ['Breath', 'Tongue'],
   };
 }
 
@@ -3640,7 +3656,16 @@ function sampleNode(s, v, i) {
       const line = v.lines[n.line];
       const gate = read(v, n, 'gate', Number(v.held)) >= 0.5;
       const breath = clamp(read(v, n, 'breath', 1), 0, 1) * parameter(v, n, 'pressure');
-      st.env += ((gate ? breath : 0) - st.env) * lag(gate ? parameter(v, n, 'attack') : 0.018, s.sampleRate);
+      // Tonguing starts once per breath. Overlapping legato notes keep the same attack.
+      if (gate && !st.lastGate) {
+        st.value = clamp(read(v, n, 'velocity', 1), 0, 1);
+        st.p0 = parameter(v, n, 'tongue') * st.value;
+        st.p1 = Math.exp(-1 / (0.006 * s.sampleRate));
+        st.p2 = lag(1 / (TAU * 5100), s.sampleRate);
+        st.ic3 = 0;
+      }
+      const attack = parameter(v, n, 'attack') * (1 + 0.4 * (1 - st.value)) * (1 - 0.6 * st.p0);
+      st.env += ((gate ? breath : 0) - st.env) * lag(gate ? attack : 0.018, s.sampleRate);
       const hz = clamp(440 * Math.pow(2, (read(v, n, 'pitch', 69) - 69) / 12),
         s.sampleRate / (2 * (MODULAR_LINE_SAMPLES - 2)), s.sampleRate * 0.2);
       const brightness = parameter(v, n, 'brightness');
@@ -3669,7 +3694,12 @@ function sampleNode(s, v, i) {
       st.amp = Math.max(Math.abs(ringing), st.amp * 0.9995);
       st.lastGate = gate;
       st.mode = st.env > 1e-5 || st.amp > 1e-4 ? 1 : 0;
-      sig.out = (ringing + (noise - st.ic2) * st.env * air * 0.07) * parameter(v, n, 'level');
+      const hiss = noise - st.ic2;
+      st.ic3 += st.p2 * (hiss - st.ic3);
+      sig.air = st.value * st.env * (hiss * air * 0.07 + st.ic3 * st.p0 * 1.8);
+      sig.tone = st.value * ringing;
+      sig.out = (sig.tone + sig.air) * parameter(v, n, 'level');
+      st.p0 = st.p0 > 1e-8 ? st.p0 * st.p1 : 0;
       break;
     }
     case 'modal': {

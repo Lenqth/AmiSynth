@@ -326,6 +326,16 @@ const performance = voice([
   { from: 'amp', port: 'out', to: 'out', input: 'audio' },
 ]);
 performance.nodes[0].params = { bendRange: 7, cc: 2 };
+const REED = 'Reed Pipe tone and air under legato, vibrato and pressure';
+const reedPatch = MODULAR_PRESETS.find(p => p.name === 'Velvet Reed').patch();
+reedPatch.cables.find(c => c.to === 'out').port = 'tone';
+reedPatch.cables.push({ from: 'reed', port: 'air', to: 'out', input: 'right' });
+PATCHES[REED] = reedPatch;
+MIDI[REED] = [
+  { at: 1500, data: [0xb0, 1, 95] },
+  { at: 4500, data: [0xd0, 85, 0] },
+  { at: 9800, data: [0xb0, 1, 0] },
+];
 const PERFORMANCE = 'performance controllers: bend range, mod wheel, pressure and a chosen CC';
 PATCHES[PERFORMANCE] = performance;
 MIDI[PERFORMANCE] = [
