@@ -257,7 +257,7 @@ inline Graph compile(Json &patch, Macros &macros) {
         if (type == Type::adsr || type == Type::functionGen || type == Type::string || type == Type::physString || type == Type::physBowed || type == Type::physWind || type == Type::physBrass || type == Type::physPiano || type == Type::physMesh ||
             type == Type::modal || type == Type::bowed || type == Type::reedPipe || type == Type::drumKit)
             graph.envelopes[graph.envelope_count++] = index;
-        if (type == Type::drumVoice) graph.envelopes[graph.envelope_count++] = index;
+        if (type == Type::drumVoice || type == Type::mallet) graph.envelopes[graph.envelope_count++] = index;
         for (auto link : graph.nodes[index].links) {
             if (link.node < 0 || seen[link.node]) continue;
             seen[link.node] = true;
@@ -1668,6 +1668,47 @@ struct Engine {
             sig[0] = st.value * p[2];
             break;
         }
+        case Type::mallet: {
+            const bool trigger = read(v, n, 0, v.held) >= 0.5;
+            if (trigger && !st.ready) {
+                const double velocity = std::clamp(read(v, n, 1, 1), 0.0, 1.0);
+                const double pitch = std::clamp(read(v, n, 2, 60), 0.0, 127.0);
+                const double tracking = std::pow(2.0, (60 - pitch) * p[5] / 12);
+                const double hardness = p[1] * (0.65 + 0.35 * velocity);
+                const double ms = p[0] * tracking * (1.6 - 1.4 * hardness);
+                st.p0 = std::max(3.0, std::round(rate * 0.001 * std::min(ms, 25.0)));
+                st.p1 = p[2];
+                st.p2 = p[3];
+                st.release = rate * 0.001 * p[4];
+                st.value = velocity;
+                st.mode = velocity > 0 ? 3 : 0; // contacts remaining, including this one
+                st.write = 0;
+                st.prev = 0;
+            }
+            st.ready = trigger;
+            sig[3] = sig[1] = sig[2] = 0;
+            if (st.mode > 0) {
+                // Negative write counts the gap until the next contact.
+                if (st.write >= 0) {
+                    const double level = p[6] * st.value;
+                    sig[3] = st.write == 0 ? 1 : 0;
+                    // Unit-area pulse. Difference the windowed noise to avoid adding a DC impulse.
+                    const double pulse = st.write == st.p0 ? 0 : (1 - std::cos(2 * kPi * st.write / st.p0)) / st.p0;
+                    const double grain = pulse * st.p1 * white(st);
+                    sig[1] = level * pulse;
+                    sig[2] = level * (grain - st.prev);
+                    st.prev = grain;
+                }
+                if (++st.write > st.p0) {
+                    st.mode = st.p2 > 0 ? st.mode - 1 : 0;
+                    st.value *= st.p2;
+                    st.write = -int(std::round(st.release));
+                    st.release *= 0.65;
+                }
+            }
+            sig[0] = sig[1] + sig[2];
+            break;
+        }
         case Type::drumMap:
             for (size_t lane = 0; lane < 7; ++lane)
                 sig[lane] = v.held && v.key == p[lane] ? 1.0 : 0.0;
@@ -2400,7 +2441,7 @@ struct Engine {
                 strike = st.p0 == 1 ? st.value : st.value * (1 - std::cos(2 * kPi * st.write / st.p0)) / st.p0;
                 ++st.write;
             }
-            const double x = read(v, n, 0) + strike;
+            const double x = read(v, n, 0) + strike * p[7];
             double sum = 0;
             for (size_t k = 0; k < kModes; ++k) {
                 // Rotate quadrature state so changing pitch cannot add energy to a ringing mode.

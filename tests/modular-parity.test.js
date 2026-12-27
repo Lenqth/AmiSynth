@@ -194,6 +194,17 @@ const PATCHES = {
     { from: 'follow', port: 'out', to: 'duck', input: 'gain' },
     { from: 'duck', port: 'out', to: 'out', input: 'audio' },
   ]),
+  'mallet impact timing, noise and force': voice([
+    { id: 'hammer', type: 'mallet', params: { rebound: 0.55, gapMs: 60, texture: 0.8 } },
+    { id: 'sum', type: 'mix', params: { a: 0.7, b: 0.3 } },
+  ], [
+    { from: 'note', port: 'velocity', to: 'hammer', input: 'velocity' },
+    { from: 'note', port: 'pitch', to: 'hammer', input: 'pitch' },
+    { from: 'hammer', port: 'hit', to: 'sum', input: 'a' },
+    { from: 'hammer', port: 'force', to: 'sum', input: 'b' },
+    { from: 'sum', port: 'out', to: 'out', input: 'audio' },
+    { from: 'hammer', port: 'noise', to: 'out', input: 'right' },
+  ]),
   'bow contact noise and slip outputs': voice([
     { id: 'bow', type: 'bowed', params: { rosin: 0.63, pressure: 3.4 } },
   ], [
