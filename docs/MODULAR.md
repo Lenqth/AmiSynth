@@ -138,6 +138,18 @@ All gated synth patches have **Macro 3 (Gate Width)**. Hold a note to start a pa
 - **Drum Loops** has three grooves per genre, using the same sounds as the corresponding kit. Hold a key to run the 16-step pattern at host tempo. Release and press again to restart. Grid 0 contains kick, snare, clap and closed hat. Grid 1 contains open hat, tom and percussion. The sequencer supplies the hat and percussion accents.
 - Kits and loops share **Kick Tune**, **Snare Tone** and **Hat Decay**. Loops add **Swing** on Macro 4. Its midpoint gives a 60/40 split. Try **2-Step** at 132 BPM and compare it with the knob at zero.
 
+### Orchestra Hits
+
+Search for **Orchestra Hits** or **オケヒ**. The 20 synthesized ensemble hits use two groups of four oscillators, a drum transient and stereo effects. Start on G3 (MIDI 55). Each group has four patches.
+
+- **Tutti** covers full ensemble accents. Try Grand Entrance for open fifths or Unison Cut to play your own chords.
+- **Retro** includes arcade major chords, a muted tape stab and a minor seventh for breakbeats.
+- **Brass** ranges from low horns to a dominant ninth. Play Disco Sforzando in octaves.
+- **Strings** includes quick bow strokes, a suspended fourth and a dissonant semitone cluster.
+- **Impact** adds low drums and metallic accents. Try Fault Line for a long tail or Final Stamp for a short stop.
+
+**Tone** sets the base cutoff. **Body** and **Bloom** control the lower and upper decay times independently while the key is held. **Impact** sets the percussion level. Velocity controls both the ensemble and percussion. To render this bank alone, run `node scripts/audition-modular-genres.js .cache/hits "Orchestra Hits"`.
+
 ### Auditioning the banks
 
 Run `node scripts/audition-modular-genres.js` to render the banks, or `node scripts/audition-modular-genres.js .cache/dub "Dub Techno"` for a selection. Search for `Drum Kits` to hear the seven keys in order or `Drum Loops` for a bar of each beat at its suggested tempo. The default directory is `.cache/modular-genres`. Each four-second slot in `matched.wav` targets −20 LUFS with a 0.92 sample peak ceiling. The individual `raw-N.wav` files retain patch levels. Both versions fade out over the last 100 ms. See `index.json` for note numbers, original levels, start times and playback gains.

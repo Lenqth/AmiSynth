@@ -4,6 +4,7 @@
 import { BRASS_MIN_DRIVE, BRASS_MULTS, BRASS_NOTE0, BRASS_SHARP, MATERIALS } from './phys.js';
 import { HAT_RATIOS } from './drums.js';
 import { WT_BANK_NAMES, wt_build, wt_sample } from './wavetable.js';
+import { ENSEMBLE_HITS } from '../presets/modular-hits.js';
 import { MODULAR_GENRE_PRESETS } from '../presets/modular-genres.js';
 import { MODULAR_DRUM_PRESETS } from '../presets/modular-drums.js';
 import { MODULAR_DRUM_PORTS, MODULAR_PHYSICAL_PORTS, MODULAR_SYNTH_PORTS } from '../presets/modular.js';
@@ -993,6 +994,8 @@ FACTORY_PATCHES.push(
       { material: 3, decay: 3.2, release: 1.1, brightness: 0.85, level: 0.54 },
       { material: 3, decay: 2.6, release: 0.85, brightness: 0.7, level: 0.36 }, 1.004) },
 );
+
+FACTORY_PATCHES.push(...ENSEMBLE_HITS);
 
 const MANUAL_CATEGORIES = {
   Basic: ['Subtractive', 'Macro Morph'],
