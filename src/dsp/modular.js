@@ -1012,9 +1012,26 @@ const MANUAL_CATEGORIES = {
 };
 const manualCategories = new Map(Object.entries(MANUAL_CATEGORIES).flatMap(([category, names]) =>
   names.map(name => [name, category])));
+// Classify the instrument independently of the bank (e.g. a D&B pad is not a bass).
+const synthRoles = {
+  Sub: 'Bass', Growl: 'Bass', Reese: 'Bass', Glide: 'Bass', Hoover: 'Lead',
+  Drone: 'Pad', Wash: 'Pad', Texture: 'Pad', Choir: 'Pad', Ping: 'Pluck',
+  Bell: 'Mallets', Stab: 'Chord',
+};
+function presetInfo(metadata) {
+  const category = metadata.category ?? manualCategories.get(metadata.name) ?? 'Other';
+  let role = category;
+  if (metadata.source === 'Modular Synth') {
+    const suffix = metadata.name.split(' ').at(-1);
+    role = synthRoles[suffix] ?? suffix;
+  } else if (category === 'Transition FX') role = 'FX';
+  else if (category === 'Drum Hits') role = metadata.subgenre;
+  const tags = [metadata.tags, role].filter(Boolean).join(' ');
+  return { ...metadata, category, role, tags };
+}
+
 export const MODULAR_PRESETS = FACTORY_PATCHES.map(({ patch, ...metadata }) => ({
-  ...metadata,
-  category: metadata.category ?? manualCategories.get(metadata.name) ?? 'Other',
+  ...presetInfo(metadata),
   patch: () => layoutFactoryPatch(patch()),
 }));
 
@@ -1024,9 +1041,10 @@ const presetAliases = new Map(Object.entries({
   ハウス: 'house', テクノ: 'techno', トランス: 'trance', アンビエント: 'ambient',
 }));
 
-export function searchModularPresets(query, category = '', subgenre = '') {
+export function searchModularPresets(query, category = '', subgenre = '', role = '') {
   const words = searchWords(query).map(word => presetAliases.get(word) ?? word);
   return MODULAR_PRESETS.flatMap((preset, index) => {
+    if (role && preset.role !== role) return [];
     if (category && preset.category !== category) return [];
     if (subgenre && preset.subgenre !== subgenre) return [];
     const text = searchWords([preset.name, preset.category, preset.subgenre, preset.style, preset.source, preset.description, preset.tags].join(' '));
