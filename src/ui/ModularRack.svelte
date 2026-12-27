@@ -5,7 +5,7 @@
     BEAT_GRID_LANES, BEAT_GRID_MAX_STEPS,
     MODULAR_MACROS, MODULAR_MODAL_FIELDS, MODULAR_MODES, MODULAR_PATCH_BYTES, MODULAR_POSITION_MAX, MODULAR_PRESETS, MODULAR_TYPES,
     MODULAR_RACK, compileModularPatch, defaultModularPatch, modularCardBounds, modularMaterialTable,
-    performancePatch, modularParamInput, modularPresetIndex, modularRackPoint, searchModularPresets, searchModularTypes,
+    arrangeModularPatch, performancePatch, modularParamInput, modularPresetIndex, modularRackPoint, searchModularPresets, searchModularTypes,
   } from '../dsp/modular.js';
 
   let { patch = defaultModularPatch(), onchange = () => {}, signalSource = null } = $props();
@@ -807,6 +807,11 @@
       <button title="Zoom out" aria-label="Zoom out" disabled={zoom <= zoomMin} onclick={() => zoomTo(zoom / 1.25)}>−</button>
       <button class="zoom-level" title="Reset zoom to 100%" aria-label="Reset zoom (now {Math.round(zoom * 100)}%)" onclick={() => zoomTo(1)}>{Math.round(zoom * 100)}%</button>
       <button title="Zoom in" aria-label="Zoom in" disabled={zoom >= zoomMax} onclick={() => zoomTo(zoom * 1.25)}>+</button>
+      <button onclick={async () => {
+        commit(arrangeModularPatch(graph), { layoutOnly: true });
+        await tick();
+        await zoomToFit();
+      }}>Auto layout</button>
       <button title="Fit all modules in view" onclick={zoomToFit}>Fit</button>
     </div>
   </div>

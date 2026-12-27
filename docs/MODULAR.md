@@ -4,6 +4,8 @@ Modular is a polyphonic patchable synth available in the Web app and as **AmiSyn
 
 ## Web rack
 
+**Auto layout** places connected cards from left to right and fits the result to the viewport. It only updates positions. Undo restores the previous layout.
+
 1. Open **Modular** and play the keyboard. **Subtractive** starts with MIDI pitch → VCO → lowpass VCF → VCA → output. A gate-controlled ADSR drives VCA gain.
 2. Drag a module title to move it. Scroll or drag the background to pan. Hold Ctrl (⌘ on Mac) and scroll, or pinch a trackpad, to zoom around the pointer; the **−**, **+** and percentage buttons zoom from the centre or reset to 100%, and **Fit** shows every module. Right-click the background to add a module at the cursor: type to search by name, category or keyword (for example "pluck", "filter" or "glide"), then press Enter for the first match or use the arrow keys. Use the copy button or the module's right-click menu to duplicate its knob settings.
    Drag either jack to connect. When dragging from an input, you can drop on the body of a card with one output. Click a connected input to unplug it, or drag it to a new source. The **Cable activity** toggle shows the signals of the first active voice on each cable: a glow as bright as the signal's level, a cable as thick as its swing, and dashes that flow faster and closer together as it cycles faster. A steady value, such as a held gate or pitch, glows without flowing.
