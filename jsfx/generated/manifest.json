@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "contentId": "3ad05b514919054064275aacba1ef47c4ff390ecd2430d142060e2e5f6d36e8a",
+  "contentId": "a01737e08557e69338932e8951f4c291fd8057d3504b4ae35ac199d4962a556b",
   "presets": {
     "synth": [
       "Init",
@@ -308,7 +308,7 @@
     {
       "source": "jsfx/generated/modular.json",
       "installedPath": "Scripts/AmiSynth/generated/modular.json",
-      "sha256": "b8c91f6bbea29048b180bd599825676f85b20b7f87e054ee96a3810756805a23"
+      "sha256": "f70fb89a56941ed1040a13bc66448e731804db4e63c86c557f5b19014fd996b2"
     }
   ]
 }

@@ -1742,6 +1742,15 @@ struct Engine {
             sig[0] = y; sig[1] = y * kDrumHits[st.write + 4]; sig[2] = y * kDrumHits[st.write + 5];
             break;
         }
+        case Type::volumeShaper: {
+            const double beat = host.beat / p[0];
+            const double phase = host.playing ? beat - std::floor(beat) : st.phase;
+            const double recovery = std::min(1.0, phase / p[2]);
+            const double shape = std::pow(recovery, p[3]) * std::min(1.0, (1 - phase) / 0.03);
+            sig[0] = read(v, n, 0) * (1 - p[1] * (1 - shape));
+            st.phase = std::fmod(phase + host.bpm / (60 * p[0] * rate), 1.0);
+            break;
+        }
         case Type::ring: sig[0] = read(v, n, 0) * read(v, n, 1, 1) * p[0]; break;
         case Type::wavefolder: {
             const double input = read(v, n, 0);

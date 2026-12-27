@@ -406,6 +406,13 @@ export const MODULAR_TYPES = Object.freeze({
       damping: { min: 0, max: 1, default: 0.2, step: 0.01 },
       mix: { min: 0, max: 1, default: 0.5, step: 0.01 },
     } },
+  volumeShaper: { label: 'Volume Shaper', category: 'Filters & Effects', keywords: 'duck pump sidechain beat',
+    inputs: ['audio'], outputs: ['out'], params: {
+      beats: { min: 0.125, max: 8, default: 1, step: 0.125 },
+      depth: { min: 0, max: 1, default: 0.88, step: 0.01 },
+      recover: { min: 0.03, max: 0.95, default: 0.6, step: 0.01 },
+      curve: { min: 0.25, max: 4, default: 1.5, step: 0.01 },
+    } },
   ring: { label: 'Multiply / Ring', category: 'Filters & Effects', keywords: 'ring modulator multiplier am product',
     inputs: ['a', 'b'], outputs: ['out'], params: {
       level: { min: 0, max: 2, default: 1, step: 0.01 },
@@ -3191,6 +3198,16 @@ function sampleNode(s, v, i) {
       const y = sampleDrumKit(s, v, n, st, i);
       const h = st.write;
       sig.out = y; sig.left = y * MODULAR_DRUM_HITS[h + 4]; sig.right = y * MODULAR_DRUM_HITS[h + 5];
+      break;
+    }
+    case 'volumeShaper': {
+      const beats = parameter(v, n, 'beats');
+      const phase = s.host.playing ? hostPhase(s.host.beat / beats) : st.phase;
+      const recovery = Math.min(1, phase / parameter(v, n, 'recover'));
+      // Ease back into the next dip over the last 3% to avoid a gain step.
+      const shape = Math.pow(recovery, parameter(v, n, 'curve')) * Math.min(1, (1 - phase) / 0.03);
+      sig.out = read(v, n, 'audio') * (1 - parameter(v, n, 'depth') * (1 - shape));
+      st.phase = (phase + s.host.bpm / (60 * beats * s.sampleRate)) % 1;
       break;
     }
     case 'ring': sig.out = read(v, n, 'a') * read(v, n, 'b', 1) * parameter(v, n, 'level'); break;

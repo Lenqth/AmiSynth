@@ -20,6 +20,10 @@ Patches support up to 32 modules and eight voices. The first **MIDI / Note** mod
 
 Add Multi-stage Envelope, connect MIDI Gate and route Out to a VCA gain or a filter cutoff. Draw on the graph or use the nine sliders. Points have equal spacing and linear interpolation. Duration uses seconds or host beats. While held repeats from the key press and finishes the current cycle on release. Match the first and last points for seamless loops. Set the last point to zero for one-shots.
 
+### Volume Shaper
+
+Insert between VCA and output for a pumping envelope without a sidechain input. Beats sets the interval, Recover the fraction before full gain, Curve the rise shape and Depth the dip. Phase follows transport while playing and runs locally when stopped.
+
 ### Signal conventions
 
 Type an exact value next to a numeric slider or macro. Press Enter or leave the field to apply it, or press Escape to cancel. Values stay within the control's range. A parameter driven by a cable can be edited again after unplugging it.
