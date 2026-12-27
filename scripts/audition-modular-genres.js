@@ -8,7 +8,7 @@ import { integratedLoudness } from '../src/lib/loudness.js';
 import { encodeWav } from '../src/lib/audiofile.js';
 
 const [, , dir = '.cache/modular-genres', query = ''] = process.argv;
-const presets = MODULAR_PRESETS.filter(p => ['Modular Synth', 'Modular Drums', 'Modular Ensemble', 'Modular FX'].includes(p.source)
+const presets = MODULAR_PRESETS.filter(p => ['Modular Synth', 'Modular Drums', 'Modular Ensemble', 'Modular FX', 'Motion Synth'].includes(p.source)
   && [p.name, p.category, p.subgenre, p.tags, p.source].join(' ').toLowerCase().includes(query.toLowerCase()));
 if (!presets.length) throw Error('No matching presets');
 mkdirSync(dir, { recursive: true });
@@ -23,13 +23,13 @@ for (const [index, preset] of presets.entries()) {
   const bpm = preset.bpm ?? 128;
   modular_transport(state, bpm, true, 0);
   const name = preset.name.split(' - ').at(-1);
-  const low = /Bass|Reese|Sub\b|Growl|Hoover|Roller/.test(name);
-  const sustained = /Pad|Drone|Wash|Choir|Strings|Texture/.test(name);
+  const low = preset.role === 'Bass' || /Bass|Reese|Sub\b|Growl|Hoover|Roller/.test(name);
+  const sustained = preset.role === 'Pad' || /Pad|Drone|Wash|Choir|Strings|Texture/.test(name);
   const fx = preset.source === 'Modular FX';
-  const held = fx || sustained || patch.nodes.some(n => n.type === 'gatedClock');
+  const held = fx || sustained || patch.nodes.some(n => n.type === 'gatedClock' || n.type === 'mseg');
   const kit = preset.category === 'Drum Kits';
   const notes = fx ? [60] : preset.source === 'Modular Ensemble' ? [55] : kit ? [36, 38, 39, 42, 46, 48, 55] : preset.source === 'Modular Drums' ? [36]
-    : sustained || /Keys|Organ|Brass|Chord|Stab/.test(name) ? [55, 62, 70] : [low ? 40 : 64];
+    : sustained || ['Keys', 'Chord'].includes(preset.role) || /Keys|Organ|Brass|Chord|Stab/.test(name) ? [55, 62, 70] : [low ? 40 : 64];
   const release = preset.bpm ? Math.round(rate * 240 / bpm) : rate * 2.5;
   const l = left.subarray(index * length, (index + 1) * length);
   const r = right.subarray(index * length, (index + 1) * length);

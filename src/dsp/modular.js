@@ -4,6 +4,7 @@
 import { BRASS_MIN_DRIVE, BRASS_MULTS, BRASS_NOTE0, BRASS_SHARP, MATERIALS } from './phys.js';
 import { HAT_RATIOS } from './drums.js';
 import { WT_BANK_NAMES, wt_build, wt_sample } from './wavetable.js';
+import { MOTION_PRESETS } from '../presets/modular-motion.js';
 import { TRANSITION_FX } from '../presets/modular-fx.js';
 import { ENSEMBLE_HITS } from '../presets/modular-hits.js';
 import { MODULAR_GENRE_PRESETS } from '../presets/modular-genres.js';
@@ -1046,7 +1047,7 @@ FACTORY_PATCHES.push(
       { material: 3, decay: 2.6, release: 0.85, brightness: 0.7, level: 0.36 }, 1.004) },
 );
 
-FACTORY_PATCHES.push(...ENSEMBLE_HITS, ...TRANSITION_FX);
+FACTORY_PATCHES.push(...ENSEMBLE_HITS, ...TRANSITION_FX, ...MOTION_PRESETS);
 
 const MANUAL_CATEGORIES = {
   Basic: ['Subtractive', 'Macro Morph'],
@@ -1070,7 +1071,7 @@ const synthRoles = {
 };
 function presetInfo(metadata) {
   const category = metadata.category ?? manualCategories.get(metadata.name) ?? 'Other';
-  let role = category;
+  let role = metadata.role ?? category;
   if (metadata.source === 'Modular Synth') {
     const suffix = metadata.name.split(' ').at(-1);
     role = synthRoles[suffix] ?? suffix;
