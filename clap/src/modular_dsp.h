@@ -1642,11 +1642,12 @@ struct Engine {
             }
             st.ready = trigger;
             sig[1] = 0;
+            const double speed = p[4] ? host.bpm / 60 : 1;
             if (st.mode == 1) {
-                st.phase = std::min(1.0, st.phase + 1 / (rate * p[0]));
+                st.phase = std::min(1.0, st.phase + speed / (rate * p[0]));
                 if (st.phase == 1) st.mode = 2;
             } else if (st.mode == 2) {
-                st.phase = std::max(0.0, st.phase - 1 / (rate * p[1]));
+                st.phase = std::max(0.0, st.phase - speed / (rate * p[1]));
                 if (st.phase == 0) {
                     st.mode = 0;
                     sig[1] = 1;

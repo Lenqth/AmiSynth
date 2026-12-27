@@ -30,3 +30,11 @@ test('MSEG scales points by tempo and finishes a tapped cycle', () => {
     assert.ok(signal.slice(n + 2).every(x => x === 0));
   }
 });
+
+test('Function Generator keeps seconds by default and optionally tracks beats', () => {
+  const params = { rise: 0.5, fall: 0.25 };
+  const seconds = envelopeSignal('functionGen', params, 120);
+  const beats = envelopeSignal('functionGen', { ...params, sync: 1 }, 120);
+  assert.deepEqual(seconds, envelopeSignal('functionGen', { ...params, sync: 1 }, 60));
+  assert.ok(Math.abs(beats.indexOf(Math.max(...beats)) - 2000) <= 1);
+});

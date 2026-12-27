@@ -156,6 +156,8 @@ Search for **Orchestra Hits** or **オケヒ**. The 20 synthesized ensemble hits
 
 ### Transition FX
 
+To follow tempo, switch the **shape** Function Generator from Seconds to Beats. Both rise and fall then use quarter notes. For White Ascent, set Time to 75% for a four-beat build at any host tempo. The original Seconds mode stays the default.
+
 A short tap triggers a complete one-shot. Start on middle C (MIDI 60). Noise sweeps ignore key pitch, while the carrier in pitched patches follows the keyboard. Velocity sets the level.
 
 | Group | Try | Gesture |
