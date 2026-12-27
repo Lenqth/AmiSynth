@@ -1,3 +1,4 @@
+import { integratedLoudness } from './loudness.js';
 import { modular_init, modular_set_patch, modular_midi, modular_render, modular_transport } from '../dsp/modular.js';
 
 // Times are quarter notes. A short tap deliberately lets the FX contour finish.
@@ -45,4 +46,11 @@ export async function renderPreview(preset, cancelled = () => false, notes = pre
   }
   if (!Number.isFinite(peak) || !peak) throw Error('No preview signal');
   return { left, right, rate, peak };
+}
+
+// The peak ceiling also applies to unmatched clips. Never change the patch.
+export function previewGain({ left, right, rate, peak }, matched) {
+  const lufs = matched ? integratedLoudness(left, right, rate) : NaN;
+  const gain = Number.isFinite(lufs) ? 10 ** ((-22 - lufs) / 20) : 1;
+  return Math.min(4, 0.65 / peak, gain);
 }

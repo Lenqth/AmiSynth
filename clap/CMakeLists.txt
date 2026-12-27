@@ -132,6 +132,7 @@ if(WIN32)
       "${CMAKE_CURRENT_SOURCE_DIR}/../scripts/gen-modular-editor.js"
       "${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/ModularRack.svelte"
       "${CMAKE_CURRENT_SOURCE_DIR}/../src/lib/modular-preview.js"
+      "${CMAKE_CURRENT_SOURCE_DIR}/../src/lib/loudness.js"
       "${CMAKE_CURRENT_SOURCE_DIR}/../src/dsp/modular.js"
       "${CMAKE_CURRENT_SOURCE_DIR}/../src/dsp/phys.js"
       "${CMAKE_CURRENT_SOURCE_DIR}/../src/dsp/drums.js"

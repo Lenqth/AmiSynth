@@ -1,5 +1,5 @@
 <script>
-  import { renderPreview } from '../lib/modular-preview.js';
+  import { renderPreview, previewGain } from '../lib/modular-preview.js';
   import { onMount, tick } from 'svelte';
   import {
     BEAT_GRID_LANES, BEAT_GRID_MAX_STEPS,
@@ -61,6 +61,7 @@
     favorites = saveList('favorites', favorites.includes(name)
       ? favorites.filter(x => x !== name) : [...favorites, name]);
   }
+  let matched = $state(true);
   let context, playing, ticket = 0;
   let previewStatus = $state('');
   function stopPreview() {
@@ -87,7 +88,7 @@
       buffer.copyToChannel(clip.left, 0);
       buffer.copyToChannel(clip.right, 1);
       const level = context.createGain();
-      level.gain.value = Math.min(1, 0.65 / clip.peak);
+      level.gain.value = previewGain(clip, matched);
       playing = context.createBufferSource();
       playing.buffer = buffer;
       playing.connect(level).connect(context.destination);
@@ -766,6 +767,7 @@
         <button onclick={() => { stopPreview(); browsing = false; }}>Close browser</button>
       </div>
       <div class="bank-tools">
+        <label><input type="checkbox" bind:checked={matched} /> Match preview levels</label>
         <button disabled={!previewStatus} onclick={stopPreview}>Stop preview</button>
         <small role="status">{previewStatus || 'Preview uses system audio outside the project.'}</small>
       </div>
