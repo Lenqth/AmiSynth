@@ -439,6 +439,14 @@ export const MODULAR_TYPES = Object.freeze({
       hold: { min: 1, max: 128, default: 9, step: 1 },
       mix: { min: 0, max: 1, default: 0.76, step: 0.01 },
     } },
+  compressor: { label: 'Compressor', category: 'Filters & Effects', keywords: 'dynamics duck sidechain compressor',
+    inputs: ['audio', 'key'], outputs: ['out'], params: {
+      threshold: { min: -60, max: 0, default: -20, step: 0.1 },
+      ratio: { min: 1, max: 20, default: 4, step: 0.1 },
+      attack: { min: 0.1, max: 200, default: 7, step: 0.1 },
+      release: { min: 5, max: 2000, default: 110, step: 0.1 },
+      makeup: { min: 0, max: 18, default: 2, step: 0.1 },
+    } },
   ring: { label: 'Multiply / Ring', category: 'Filters & Effects', keywords: 'ring modulator multiplier am product',
     inputs: ['a', 'b'], outputs: ['out'], params: {
       level: { min: 0, max: 2, default: 1, step: 0.01 },
@@ -3291,6 +3299,16 @@ function sampleNode(s, v, i) {
       }
       st.phase--;
       sig.out = x + (st.value - x) * parameter(v, n, 'mix');
+      break;
+    }
+    case 'compressor': {
+      const x = read(v, n, 'audio');
+      const detector = Math.abs(read(v, n, 'key', x));
+      const ms = parameter(v, n, detector > st.env ? 'attack' : 'release');
+      st.env += (detector - st.env) * (1 - Math.exp(-1000 / (ms * s.sampleRate)));
+      const over = Math.max(0, 20 * Math.log10(Math.max(1e-9, st.env)) - parameter(v, n, 'threshold'));
+      const db = parameter(v, n, 'makeup') - over * (1 - 1 / parameter(v, n, 'ratio'));
+      sig.out = x * Math.pow(10, db / 20);
       break;
     }
     case 'ring': sig.out = read(v, n, 'a') * read(v, n, 'b', 1) * parameter(v, n, 'level'); break;

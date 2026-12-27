@@ -568,6 +568,15 @@ PATCHES['Motion Bitcrusher'] = voice([
   { from: 'unit', port: 'out', to: 'out', input: 'audio' },
 ]);
 
+PATCHES['Motion Compressor'] = voice([
+  { id: 'carrier', type: 'vco' },
+  { id: 'unit', type: 'compressor', params: {} },
+], [
+  { from: 'note', port: 'pitch', to: 'carrier', input: 'pitch' },
+  { from: 'carrier', port: 'out', to: 'unit', input: 'audio' },
+  { from: 'unit', port: 'out', to: 'out', input: 'audio' },
+]);
+
 PATCHES['Beat ramp'] = voice([
   { id: 'shape', type: 'functionGen', params: { sync: 1, rise: 0.25, fall: 0.5 } },
 ], [
