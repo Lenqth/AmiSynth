@@ -1,5 +1,5 @@
 <script>
-  import { renderPreview, previewGain } from '../lib/modular-preview.js';
+  import { renderPreview, previewGain, previewNotes } from '../lib/modular-preview.js';
   import { onMount, tick } from 'svelte';
   import {
     BEAT_GRID_LANES, BEAT_GRID_MAX_STEPS,
@@ -61,6 +61,18 @@
     favorites = saveList('favorites', favorites.includes(name)
       ? favorites.filter(x => x !== name) : [...favorites, name]);
   }
+  let slots = $state.raw([null, null]);
+  function capture(i) {
+    const source = MODULAR_PRESETS[presetIndex];
+    const snapshot = compileModularPatch(graph).patch;
+    const name = source?.name ?? 'Edited patch';
+    slots = slots.with(i, { ...source, name, patch: () => snapshot });
+  }
+  function compare(i) {
+    // Both renders use the same tempo and phrase, even across instrument roles.
+    const reference = slots[0] ?? slots[1];
+    listen({ ...slots[i], bpm: reference.bpm ?? 120 }, previewNotes(reference));
+  }
   let matched = $state(true);
   let context, playing, ticket = 0;
   let previewStatus = $state('');
@@ -74,7 +86,7 @@
     stopPreview();
     context?.close();
   });
-  async function listen(preset) {
+  async function listen(preset, notes) {
     stopPreview();
     const id = ticket;
     try {
@@ -82,7 +94,7 @@
       context ??= new AudioContext();
       await context.resume();
       if (id !== ticket) return;
-      const clip = await renderPreview(preset, () => id !== ticket);
+      const clip = await renderPreview(preset, () => id !== ticket, notes);
       if (!clip || id !== ticket) return;
       const buffer = context.createBuffer(2, clip.left.length, clip.rate);
       buffer.copyToChannel(clip.left, 0);
@@ -770,6 +782,14 @@
         <label><input type="checkbox" bind:checked={matched} /> Match preview levels</label>
         <button disabled={!previewStatus} onclick={stopPreview}>Stop preview</button>
         <small role="status">{previewStatus || 'Preview uses system audio outside the project.'}</small>
+      </div>
+      <div class="bank-tools">
+        {#each ['A', 'B'] as label, i}
+          <button onclick={() => capture(i)}>Capture {label}</button>
+          <button disabled={!slots[i]} onclick={() => compare(i)}>Play {label} · {slots[i]?.name ?? 'Empty'}</button>
+          <button disabled={!slots[i]} onclick={() => { stopPreview(); replace(slots[i].patch()); }}>Recall {label}</button>
+        {/each}
+        <small>A sets the comparison phrase and tempo. Slots last until the rack closes.</small>
       </div>
       <div class="bank-list">
         {#each presetMatches as { preset, index } (index)}
