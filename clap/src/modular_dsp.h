@@ -1761,6 +1761,22 @@ struct Engine {
             st.memory = std::fmod(st.memory + mod, 1.0);
             break;
         }
+        case Type::superSaw: {
+            const double pitch = read(v, n, 0, 69);
+            double sum = 0;
+            for (int k = 0; k < 7; k++) {
+                const double spread = (k - 3) / 3.0;
+                const double cents = spread * (0.7 + 0.3 * spread * spread) * p[0];
+                const double step = std::clamp(440 * std::exp2((pitch + cents / 100 - 69) / 12) / rate, 1e-8, 0.45);
+                const double phase = st.ready ? st.y1[k] : std::fmod(k * 0.381966, 1.0);
+                const double saw = 2 * phase - 1 - blep(phase, step);
+                sum += saw * (k == 3 ? 1 - 0.7 * p[1] : p[1] / std::sqrt(6.0));
+                st.y1[k] = std::fmod(phase + step, 1.0);
+            }
+            st.ready = true;
+            sig[0] = sum * p[2];
+            break;
+        }
         case Type::ring: sig[0] = read(v, n, 0) * read(v, n, 1, 1) * p[0]; break;
         case Type::wavefolder: {
             const double input = read(v, n, 0);

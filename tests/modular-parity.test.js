@@ -543,6 +543,13 @@ PATCHES['Motion FM Operator'] = voice([
   { from: 'unit', port: 'out', to: 'out', input: 'audio' },
 ]);
 
+PATCHES['Motion Supersaw'] = voice([
+  { id: 'unit', type: 'superSaw', params: {} },
+], [
+  { from: 'note', port: 'pitch', to: 'unit', input: 'pitch' },
+  { from: 'unit', port: 'out', to: 'out', input: 'audio' },
+]);
+
 PATCHES['Beat ramp'] = voice([
   { id: 'shape', type: 'functionGen', params: { sync: 1, rise: 0.25, fall: 0.5 } },
 ], [
