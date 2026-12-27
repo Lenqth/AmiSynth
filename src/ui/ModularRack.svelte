@@ -5,7 +5,7 @@
     BEAT_GRID_LANES, BEAT_GRID_MAX_STEPS,
     MODULAR_MACROS, MODULAR_MODAL_FIELDS, MODULAR_MODES, MODULAR_PATCH_BYTES, MODULAR_POSITION_MAX, MODULAR_PRESETS, MODULAR_TYPES,
     MODULAR_RACK, compileModularPatch, defaultModularPatch, modularCardBounds, modularMaterialTable,
-    modularParamInput, modularPresetIndex, modularRackPoint, searchModularPresets, searchModularTypes,
+    performancePatch, modularParamInput, modularPresetIndex, modularRackPoint, searchModularPresets, searchModularTypes,
   } from '../dsp/modular.js';
 
   let { patch = defaultModularPatch(), onchange = () => {}, signalSource = null } = $props();
@@ -753,6 +753,9 @@
       <label>Scope <select bind:value={probe}><option value="">Off</option>
         {#each probes as item (item.key)}<option value={item.key}>{item.label}</option>{/each}
       </select></label>
+    {/if}
+    {#if presetIndex >= 0 && !nodes.some(n => n.type === 'macro')}
+      <button onclick={() => replace(performancePatch(graph))}>Add performance macros</button>
     {/if}
     <button onclick={() => download()}>Save patch</button>
     <button onclick={() => file.click()}>Open patch</button>

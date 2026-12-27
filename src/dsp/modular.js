@@ -4037,3 +4037,57 @@ export function modular_render(s) {
   s.out_l = Math.tanh(out);
   s.out_r = Math.tanh(right);
 }
+// Return a playable copy so existing factory identities and saved automation stay intact.
+export function performancePatch(raw) {
+  const patch = compileModularPatch(raw).patch;
+  const { nodes, cables, macros, macroNames } = patch;
+  if (nodes.some(n => n.type === 'macro')) return patch;
+
+  // A full unison rack can fold simple CV attenuators into the following mixer.
+  // Preserve oscillator indices (including noise seeds) by reusing those slots.
+  const slots = [];
+  for (const [i, n] of nodes.entries()) {
+    if (nodes.length + 2 - slots.length <= 32) break;
+    if (n.type !== 'cv' || n.params.offset || cables.some(c => c.to === n.id && c.input !== 'in')) continue;
+    const input = cables.find(c => c.to === n.id);
+    const outputs = cables.filter(c => c.from === n.id);
+    if (!input || outputs.length !== 1) continue;
+    const [out] = outputs;
+    const mix = nodes.find(m => m.id === out.to);
+    if (mix.type !== 'mix4' || !['a','b','c','d'].includes(out.input)) continue;
+    if (cables.some(c => c.to === mix.id && c.input === modularParamInput(out.input))) continue;
+    const scale = mix.params[out.input] * n.params.scale;
+    if (scale < 0 || scale > 2) continue;
+    mix.params[out.input] = scale;
+    out.from = input.from;
+    out.port = input.port;
+    cables.splice(cables.indexOf(input), 1);
+    slots.push(i);
+  }
+  let count = 0;
+  for (const key of ['cutoff', 'brightness', 'tone', 'hardness', 'position', 'decay', 'release',
+    'noise', 'pressure', 'lip', 'speed', 'damping', 'rate', 'resonance', 'attack', 'click', 'level']) {
+    if (count === 3 || (nodes.length === 32 && !slots.length)) break;
+    const candidates = nodes.filter(n => {
+      const def = MODULAR_TYPES[n.type].params[key];
+      return def && !def.fixed && !def.choices && (def.step < 1 || key === 'cutoff') &&
+        !cables.some(c => c.to === n.id && c.input === modularParamInput(key));
+    });
+    const target = candidates.find(n => n.id === 'aenv') ?? candidates[0];
+    if (!target) continue;
+    const value = target.params[key], def = MODULAR_TYPES[target.type].params[key];
+    const width = Math.min((def.max - def.min) * 0.28, Math.max(0.04, value * 0.75));
+    const from = Math.max(def.min, value - width), to = Math.min(def.max, value + width);
+    if (from >= to) continue;
+    const id = 'perform' + count;
+    const node = { id, type: 'macro', params: { index: count + 1, from, to },
+      position: { x: 22, y: 900 + count * 380 } };
+    if (slots.length) nodes[slots.shift()] = node;
+    else nodes.push(node);
+    macros[count] = (value - from) / (to - from);
+    macroNames[count] = key[0].toUpperCase() + key.slice(1);
+    cables.push({ from: id, port: 'out', to: target.id, input: modularParamInput(key) });
+    count++;
+  }
+  return layoutFactoryPatch(patch);
+}
