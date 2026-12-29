@@ -420,6 +420,12 @@ export const MODULAR_TYPES = Object.freeze({
       index: { min: 0, max: 12, default: 2.6, step: 0.01 },
       level: { min: 0, max: 1, default: 0.38, step: 0.01 },
     } },
+  superSaw: { label: 'Supersaw', category: 'Sources', keywords: 'unison detuned trance saw',
+    inputs: ['pitch'], outputs: ['out'], params: {
+      detune: { min: 0, max: 70, default: 23, step: 0.1 },
+      blend: { min: 0, max: 1, default: 0.76, step: 0.01 },
+      level: { min: 0, max: 1, default: 0.55, step: 0.01 },
+    } },
   ring: { label: 'Multiply / Ring', category: 'Filters & Effects', keywords: 'ring modulator multiplier am product',
     inputs: ['a', 'b'], outputs: ['out'], params: {
       level: { min: 0, max: 2, default: 1, step: 0.01 },
@@ -3226,6 +3232,23 @@ function sampleNode(s, v, i) {
       sig.out = parameter(v, n, 'level') * Math.sin(angle);
       st.phase = (st.phase + carrier) % 1;
       st.memory = (st.memory + mod) % 1;
+      break;
+    }
+    case 'superSaw': {
+      const pitch = read(v, n, 'pitch', 69);
+      const width = parameter(v, n, 'detune'), mix = parameter(v, n, 'blend');
+      let sum = 0;
+      for (let i = 0; i < 7; i++) {
+        const spread = (i - 3) / 3;
+        const cents = spread * (0.7 + 0.3 * spread * spread) * width;
+        const step = clamp(440 * Math.pow(2, (pitch + cents / 100 - 69) / 12) / s.sampleRate, 1e-8, 0.45);
+        const phase = st.ready ? st.y1[i] : (i * 0.381966) % 1;
+        const saw = 2 * phase - 1 - blep(phase, step);
+        sum += saw * (i === 3 ? 1 - 0.7 * mix : mix / Math.sqrt(6));
+        st.y1[i] = (phase + step) % 1;
+      }
+      st.ready = true;
+      sig.out = sum * parameter(v, n, 'level');
       break;
     }
     case 'ring': sig.out = read(v, n, 'a') * read(v, n, 'b', 1) * parameter(v, n, 'level'); break;

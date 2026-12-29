@@ -28,6 +28,10 @@ Insert between VCA and output for a pumping envelope without a sidechain input. 
 
 A sine carrier with an internal sine phase modulator. Ratio and Mod Ratio follow the input pitch. Feed an envelope to Index to scale the modulation depth. PM accepts another oscillator in radians. High ratios and depths can produce aliasing.
 
+### Supersaw
+
+Seven staggered saw oscillators with band-limited edges share one pitch input. Blend introduces the six outside voices. Detune sets their maximum offset in cents. Use Chorus after the VCA for stereo width.
+
 ### Signal conventions
 
 Type an exact value next to a numeric slider or macro. Press Enter or leave the field to apply it, or press Escape to cancel. Values stay within the control's range. A parameter driven by a cable can be edited again after unplugging it.
