@@ -413,6 +413,13 @@ export const MODULAR_TYPES = Object.freeze({
       recover: { min: 0.03, max: 0.95, default: 0.6, step: 0.01 },
       curve: { min: 0.25, max: 4, default: 1.5, step: 0.01 },
     } },
+  fmOperator: { label: 'FM Operator', category: 'Sources', keywords: 'ratio phase modulation metal bell',
+    inputs: ['pitch', 'pm', 'index'], outputs: ['out'], params: {
+      ratio: { min: 0.125, max: 16, default: 1, step: 0.001 },
+      modRatio: { min: 0.125, max: 16, default: 2, step: 0.001 },
+      index: { min: 0, max: 12, default: 2.6, step: 0.01 },
+      level: { min: 0, max: 1, default: 0.38, step: 0.01 },
+    } },
   ring: { label: 'Multiply / Ring', category: 'Filters & Effects', keywords: 'ring modulator multiplier am product',
     inputs: ['a', 'b'], outputs: ['out'], params: {
       level: { min: 0, max: 2, default: 1, step: 0.01 },
@@ -3208,6 +3215,17 @@ function sampleNode(s, v, i) {
       const shape = Math.pow(recovery, parameter(v, n, 'curve')) * Math.min(1, (1 - phase) / 0.03);
       sig.out = read(v, n, 'audio') * (1 - parameter(v, n, 'depth') * (1 - shape));
       st.phase = (phase + s.host.bpm / (60 * beats * s.sampleRate)) % 1;
+      break;
+    }
+    case 'fmOperator': {
+      const base = 440 * Math.pow(2, (read(v, n, 'pitch', 69) - 69) / 12);
+      const carrier = Math.min(0.45, base * parameter(v, n, 'ratio') / s.sampleRate);
+      const mod = Math.min(0.45, base * parameter(v, n, 'modRatio') / s.sampleRate);
+      const depth = parameter(v, n, 'index') * read(v, n, 'index', 1);
+      const angle = TAU * st.phase + depth * Math.sin(TAU * st.memory) + read(v, n, 'pm');
+      sig.out = parameter(v, n, 'level') * Math.sin(angle);
+      st.phase = (st.phase + carrier) % 1;
+      st.memory = (st.memory + mod) % 1;
       break;
     }
     case 'ring': sig.out = read(v, n, 'a') * read(v, n, 'b', 1) * parameter(v, n, 'level'); break;

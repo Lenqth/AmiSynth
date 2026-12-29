@@ -1751,6 +1751,16 @@ struct Engine {
             st.phase = std::fmod(phase + host.bpm / (60 * p[0] * rate), 1.0);
             break;
         }
+        case Type::fmOperator: {
+            const double base = 440 * std::exp2((read(v, n, 0, 69) - 69) / 12);
+            const double carrier = std::min(0.45, base * p[0] / rate);
+            const double mod = std::min(0.45, base * p[1] / rate);
+            const double angle = 2 * kPi * st.phase + p[2] * read(v, n, 2, 1) * std::sin(2 * kPi * st.memory) + read(v, n, 1);
+            sig[0] = p[3] * std::sin(angle);
+            st.phase = std::fmod(st.phase + carrier, 1.0);
+            st.memory = std::fmod(st.memory + mod, 1.0);
+            break;
+        }
         case Type::ring: sig[0] = read(v, n, 0) * read(v, n, 1, 1) * p[0]; break;
         case Type::wavefolder: {
             const double input = read(v, n, 0);
