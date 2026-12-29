@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { modular_init, modular_midi, modular_render, modular_set_patch, modular_transport } from '../src/dsp/modular.js';
+import { compileModularPatch, modularPresetIndex, searchModularPresets, modular_init, modular_midi, modular_render, modular_set_patch, modular_transport } from '../src/dsp/modular.js';
 
 export function envelopeSignal(type, params, bpm) {
   const s = {};
@@ -37,4 +37,16 @@ test('Function Generator keeps seconds by default and optionally tracks beats', 
   const beats = envelopeSignal('functionGen', { ...params, sync: 1 }, 120);
   assert.deepEqual(seconds, envelopeSignal('functionGen', { ...params, sync: 1 }, 60));
   assert.ok(Math.abs(beats.indexOf(Math.max(...beats)) - 2000) <= 1);
+});
+
+test('Motion Synth covers six styles with distinct editable factory patches', () => {
+  const matches = searchModularPresets('', 'Motion Synth');
+  assert.equal(matches.length, 36);
+  assert.equal(new Set(matches.map(({ preset }) => preset.subgenre)).size, 6);
+  for (const { preset, index } of matches) {
+    const patch = compileModularPatch(preset.patch()).patch;
+    assert.equal(modularPresetIndex(patch), index, preset.name);
+    assert.ok(patch.nodes.some(n => n.type === 'fmOperator' || n.type === 'superSaw'));
+    assert.ok(patch.macroNames.filter(Boolean).length >= 3);
+  }
 });

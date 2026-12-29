@@ -197,6 +197,10 @@ A short tap triggers a complete one-shot. Start on middle C (MIDI 60). Noise swe
 
 Run `node scripts/audition-modular-genres.js .cache/fx "Transition FX"` for all 30 effects, or use a group name such as `Downlifters` to narrow the selection.
 
+### Motion Synth
+
+Choose Vintage FM, Future Bass, Vocal Synth, Chiptune, Industrial or Lo-Fi under Motion Synth and use Instrument to narrow the 36 sounds. FM patches route an envelope to the index. Try a sustained chord on Blush Gate for a two-beat contour or a bass note on Valve Sequence for a one-beat pulse. Use the Vowel macro on Copper Mouth to sweep the resonances.
+
 ### Auditioning the banks
 
 Run `node scripts/audition-modular-genres.js` to render the banks, or `node scripts/audition-modular-genres.js .cache/dub "Dub Techno"` for a selection. Search for `Drum Kits` to hear the seven keys in order or `Drum Loops` for a bar of each beat at its suggested tempo. The default directory is `.cache/modular-genres`. Each four-second slot in `matched.wav` targets −20 LUFS with a 0.92 sample peak ceiling. The individual `raw-N.wav` files retain patch levels. Both versions fade out over the last 100 ms. See `index.json` for note numbers, original levels, start times and playback gains.
