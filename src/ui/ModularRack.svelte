@@ -39,6 +39,12 @@
   let observer;
   const graph = $derived(compileModularPatch(patch).patch);
   const presetIndex = $derived(modularPresetIndex(graph));
+  let browsing = $state(false);
+  let role = $state('');
+  const roles = [...new Set(MODULAR_PRESETS.map(p => p.role))].sort();
+  function loadPreset(index) {
+    if (MODULAR_PRESETS[index]) replace(MODULAR_PRESETS[index].patch());
+  }
   let presetQuery = $state('');
   let presetCategory = $state('');
   let presetSubgenre = $state('');
@@ -46,7 +52,7 @@
   const subgenres = $derived([...new Set(MODULAR_PRESETS
     .filter(preset => preset.category === presetCategory && preset.subgenre)
     .map(preset => preset.subgenre))].sort());
-  const presetMatches = $derived(searchModularPresets(presetQuery, presetCategory, presetSubgenre));
+  const presetMatches = $derived(searchModularPresets(presetQuery, presetCategory, presetSubgenre, role));
   const presetGroups = $derived.by(() => {
     const groups = new Map();
     for (const category of presetCategories) {
@@ -610,6 +616,13 @@
     <label>Search presets
       <input data-preset-search type="search" placeholder="Name, genre, source…" bind:value={presetQuery} />
     </label>
+    <label>Instrument
+      <select data-role-filter bind:value={role}>
+        <option value="">All instruments</option>
+        {#each roles as name}<option value={name}>{name}</option>{/each}
+      </select>
+    </label>
+    <button aria-expanded={browsing} onclick={() => browsing = !browsing}>Browse ({presetMatches.length})</button>
     <label>Preset genre
       <select bind:value={presetCategory} onchange={() => presetSubgenre = ''}>
         <option value="">All genres</option>
@@ -626,8 +639,7 @@
     {/if}
     <label>Preset
       <select data-preset-picker value={presetIndex} onchange={(e) => {
-        const preset = MODULAR_PRESETS[Number(e.currentTarget.value)];
-        if (preset) replace(preset.patch());
+        loadPreset(Number(e.currentTarget.value));
       }}>
         <option value={-1} disabled>Custom</option>
         {#if currentOutsideFilter}
@@ -665,6 +677,26 @@
       <button title="Fit all modules in view" onclick={zoomToFit}>Fit</button>
     </div>
   </div>
+  {#if browsing}
+    <section class="bank" aria-label="Preset browser">
+      <div class="bank-tools">
+        <strong>{presetMatches.length} presets</strong>
+        <button onclick={() => { role = presetQuery = presetCategory = presetSubgenre = ''; }}>Reset filters</button>
+        <button onclick={() => browsing = false}>Close browser</button>
+      </div>
+      <div class="bank-list">
+        {#each presetMatches as { preset, index } (index)}
+          <div class="bank-row" class:chosen={index === presetIndex}>
+            <button class="bank-name" data-load={index} aria-pressed={index === presetIndex} onclick={() => loadPreset(index)}>
+              <strong>{preset.name}</strong>
+              <small>{[preset.role, preset.category, preset.subgenre, preset.style].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ')}</small>
+              {#if preset.description}<span>{preset.description}</span>{/if}
+            </button>
+          </div>
+        {:else}<p>No matching presets</p>{/each}
+      </div>
+    </section>
+  {/if}
   {#if scope}
     <div class="scope-panel" aria-label="Signal scope">
       <svg viewBox="0 0 320 80" role="img" aria-label="Signal waveform">
@@ -902,6 +934,15 @@
 </section>
 
 <style>
+  .bank { margin:0.6rem 0; border:1px solid var(--border, #748198); border-radius:8px; padding:0.6rem }
+  .bank-tools,.bank-row { display:flex; gap:0.4rem; align-items:center; flex-wrap:wrap }
+  .bank-tools { margin-bottom:0.5rem }
+  .bank-list { overflow:auto; max-height: min(42vh, 440px); overscroll-behavior:contain }
+  .bank-row { padding:5px; border-bottom:1px solid #8899aa4d }
+  .bank-row.chosen { background:#26ae9d30; box-shadow:inset 3px 0 #26ae9d }
+  .bank-name { flex:1 1 15rem; height:auto; white-space:normal; text-align:left; background:transparent; color:inherit; border:0 }
+  .bank-name small { margin-left:0.6rem; opacity:0.85 }
+  .bank-name span { display:block; margin-top:0.15rem; font-size:0.8rem; opacity:0.8 }
   .modular-toolbar,.modular-cables,.macros { display:flex; align-items:center; flex-wrap:wrap; gap:0.6rem }
   .modular-toolbar label { display:grid; gap:0.3rem }
   .modular-toolbar [data-preset-picker] { max-width:min(28rem, 75vw) }
