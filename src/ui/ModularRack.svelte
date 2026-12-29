@@ -488,6 +488,16 @@
     commit({ ...graph, nodes: nodes.filter(n => n.id !== id), cables: graph.cables.filter(c => c.from !== id && c.to !== id) });
   }
 
+  const pointKeys = Array.from({ length: 9 }, (_, i) => 'point' + i);
+  function drawEnvelope(e, id) {
+    if (e.type === 'pointerdown') e.currentTarget.setPointerCapture(e.pointerId);
+    else if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const i = Math.min(8, Math.max(0, Math.round(8 * (e.clientX - box.left) / box.width)));
+    const level = Math.max(0, Math.min(1, 1 - (e.clientY - box.top) / box.height));
+    knob(id, pointKeys[i], Math.round(level * 100) / 100);
+  }
+
   function knob(id, key, value) {
     commit({ ...graph, nodes: nodes.map(n => n.id === id ? { ...n, params: { ...n.params, [key]: Number(value) } } : n) },
       { gesture: id + '/' + key });
@@ -901,6 +911,22 @@
             <button type="button" class="resonance-button" aria-label="Edit resonance table for {n.id}"
               aria-expanded={modalId === n.id} onclick={() => editModes(n)}>{n.modalTable ? 'Edit custom resonance' : 'Edit resonance'}</button>
           {/if}
+          {#if n.type === 'mseg'}
+            <svg role="img" aria-label="Draw envelope" class="envelope" viewBox="0 0 200 100"
+              onpointerdown={e => drawEnvelope(e, n.id)} onpointermove={e => drawEnvelope(e, n.id)}>
+              <polyline points={pointKeys.map((k,i) => (i*25) + ',' + (100-n.params[k]*100)).join(' ')}
+                fill="none" stroke="currentColor" stroke-width="2" />
+              {#each pointKeys as key, i}
+                <circle cx={25*i} cy={100-n.params[key]*100} r="3" fill="currentColor" />
+              {/each}
+            </svg>
+            <div class="point-controls">
+              {#each pointKeys as key, i}
+                <label>{i+1}<input type="range" aria-label={n.id + ' ' + key} min="0" max="1" step="0.01"
+                  value={n.params[key]} oninput={e => knob(n.id, key, e.currentTarget.value)} /></label>
+              {/each}
+            </div>
+          {/if}
           {#if n.type === 'beatGrid'}
             {@const steps = Array.from({ length: n.params.length }, (_, index) => index)}
             <label class="grid-length">Steps
@@ -930,7 +956,7 @@
               </table>
             </div>
           {/if}
-          {#each Object.entries(MODULAR_TYPES[n.type].params).filter(([key]) => n.type !== 'beatGrid' || key !== 'length') as [key, def]}
+          {#each Object.entries(MODULAR_TYPES[n.type].params).filter(([key]) => n.type === 'mseg' ? !pointKeys.includes(key) : n.type !== 'beatGrid' || key !== 'length') as [key, def]}
             {@const input = modularParamInput(key)}
             {@const connected = wiredInputs.has(jackKey(n.id, input, 'in'))}
             {@const customMaterial = key === 'material' && !!n.modalTable}
@@ -1061,6 +1087,10 @@
 </section>
 
 <style>
+  .envelope { width:100%; background:#122233; color:#62daca; cursor:crosshair; touch-action:none }
+  .point-controls { display:flex; justify-content:space-between }
+  .point-controls label { display:grid; text-align:center; font-size:0.7rem }
+  .point-controls input { writing-mode:vertical-lr; direction:rtl; height:55px; width:16px; margin:0 }
   .performing .rack-scroll, .performing .modular-cables, .performing .edit-only,
   .performing .zoom-controls, .performing .hint { display:none }
   .performing .macro-control { flex:1 1 14rem; padding:1rem; border:1px solid var(--line,#667); border-radius:10px; font-size:1rem }
