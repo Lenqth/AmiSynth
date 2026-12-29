@@ -498,6 +498,28 @@
     knob(id, pointKeys[i], Math.round(level * 100) / 100);
   }
 
+  async function loadSample(event, node) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file) return;
+    const original = graph;
+    try {
+      if (file.size > 8 * 1024 * 1024) throw Error('Select a short WAV smaller than 8 MiB.');
+      const decoder = new OfflineAudioContext(1, 1, 16000);
+      const buffer = await decoder.decodeAudioData(await file.arrayBuffer());
+      if (buffer.length > 21000) throw Error('Select a sample up to 1.31 seconds long.');
+      const pcm = new DataView(new ArrayBuffer(2 * buffer.length));
+      const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i));
+      for (let i = 0; i < buffer.length; i++) {
+        const x = channels.reduce((sum, ch) => sum + ch[i], 0) / channels.length;
+        pcm.setInt16(2 * i, Math.max(-32768, Math.min(32767, Math.round(x * 32768))), true);
+      }
+      const data = btoa(String.fromCharCode(...new Uint8Array(pcm.buffer)));
+      if (graph !== original) throw Error('Patch changed. Select the sample again.');
+      commit({ ...graph, nodes: nodes.map(n => n.id === node.id ? { ...n, pcm: data } : n) });
+    } catch (e) { error = e.message; }
+  }
+
   function knob(id, key, value) {
     commit({ ...graph, nodes: nodes.map(n => n.id === id ? { ...n, params: { ...n.params, [key]: Number(value) } } : n) },
       { gesture: id + '/' + key });
@@ -648,7 +670,7 @@
   }
 
   function download(value = graph, name = 'amisynth.modular.json') {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2) + '\n'], { type: 'application/json' }));
+    const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, value.nodes?.some(n => n.pcm) ? 0 : 2) + '\n'], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
     link.download = name;
@@ -911,6 +933,16 @@
             <button type="button" class="resonance-button" aria-label="Edit resonance table for {n.id}"
               aria-expanded={modalId === n.id} onclick={() => editModes(n)}>{n.modalTable ? 'Edit custom resonance' : 'Edit resonance'}</button>
           {/if}
+          {#if n.type === 'sampler'}
+            <label class="sample-load">WAV · up to 1.31 s total
+              <input type="file" accept=".wav,audio/wav" onchange={e => loadSample(e, n)} />
+            </label>
+            {#if n.pcm}
+              <button onclick={() => commit({ ...graph, nodes: nodes.map(m => m.id === n.id ? { ...m, pcm: undefined } : m) })}>
+                Clear sample ({(atob(n.pcm).length / 32000).toFixed(2)} s)
+              </button>
+            {/if}
+          {/if}
           {#if n.type === 'mseg'}
             <svg role="img" aria-label="Draw envelope" class="envelope" viewBox="0 0 200 100"
               onpointerdown={e => drawEnvelope(e, n.id)} onpointermove={e => drawEnvelope(e, n.id)}>
@@ -1087,6 +1119,7 @@
 </section>
 
 <style>
+  .sample-load input { display:block; width:100% }
   .envelope { width:100%; background:#122233; color:#62daca; cursor:crosshair; touch-action:none }
   .point-controls { display:flex; justify-content:space-between }
   .point-controls label { display:grid; text-align:center; font-size:0.7rem }

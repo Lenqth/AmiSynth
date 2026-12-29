@@ -8,6 +8,7 @@
 #include <mutex>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <nlohmann/json.hpp>
 
@@ -45,6 +46,7 @@ struct Node {
     std::array<uint8_t, kBeatGridMaxSteps> grid{};
     Material custom_material{};
     std::array<double, kModes> modal_decay{};
+    int sample_start = 0, sample_count = 0;
     bool custom_modal = false;
     bool modulated = false;
     int line = -1; // Delay-line slot for strings and comb filters.
@@ -55,6 +57,9 @@ struct Node {
 constexpr int kExpressionTuning = 2, kExpressionExpression = 4, kExpressionBrightness = 5, kExpressionPressure = 6;
 
 struct Graph {
+    // Decode off the audio thread. Graph swaps copy bounded storage only.
+    std::array<int16_t, 21000> pcm{};
+    size_t frames = 0;
     std::array<Node, kNodes> nodes{};
     std::array<int, kNodes> order{}, delays{}, outputs{}, envelopes{}, clocks{};
     int size = 0, size_voice = 0, delay_count = 0, output_count = 0, envelope_count = 0, line_count = 0;
@@ -140,6 +145,36 @@ inline Graph compile(Json &patch, Macros &macros) {
                     node.grid[step] = uint8_t(std::floor(std::clamp(value->get<double>(), 0.0, max_mask) + 0.5));
             }
             saved["grid"] = node.grid;
+        }
+        if (node.type == Type::sampler && n.contains("pcm")) {
+            const auto &data = n.at("pcm").get_ref<const std::string &>();
+            if (data.empty() || data.size() > 56000 || data.size() % 4)
+                throw std::invalid_argument("Invalid sampler PCM");
+            constexpr std::string_view alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            node.sample_start = int(graph.frames);
+            unsigned bits = 0, count = 0, padding = 0;
+            int low = -1;
+            for (const char ch : data) {
+                if (ch == '=') { ++padding; continue; }
+                const auto digit = alphabet.find(ch);
+                if (padding || digit == std::string_view::npos) throw std::invalid_argument("Invalid sampler PCM");
+                bits = (bits << 6) | unsigned(digit);
+                count += 6;
+                if (count >= 8) {
+                    count -= 8;
+                    const int byte = int((bits >> count) & 255);
+                    if (low < 0) low = byte;
+                    else {
+                        if (graph.frames >= graph.pcm.size()) throw std::invalid_argument("Sampler capacity exceeded");
+                        graph.pcm[graph.frames++] = int16_t(low + (byte < 128 ? byte : byte - 256) * 256);
+                        low = -1;
+                    }
+                }
+            }
+            if (padding > 2 || count != padding * 2 || low >= 0 || (bits & ((1u << count) - 1)))
+                throw std::invalid_argument("Invalid sampler PCM");
+            node.sample_count = int(graph.frames) - node.sample_start;
+            saved["pcm"] = data;
         }
         if (const auto table = n.find("modalTable"); node.type == Type::modal && table != n.end()) {
             if (!table->is_array() || table->empty() || table->size() > kModes)
@@ -254,7 +289,7 @@ inline Graph compile(Json &patch, Macros &macros) {
         const int index = audible[i];
         // Modules that ring on after their gate falls keep a released voice alive until quiet.
         const auto type = graph.nodes[index].type;
-        if (type == Type::adsr || type == Type::mseg || type == Type::functionGen || type == Type::string || type == Type::physString || type == Type::physBowed || type == Type::physWind || type == Type::physBrass || type == Type::physPiano || type == Type::physMesh ||
+        if (type == Type::adsr || type == Type::sampler || type == Type::mseg || type == Type::functionGen || type == Type::string || type == Type::physString || type == Type::physBowed || type == Type::physWind || type == Type::physBrass || type == Type::physPiano || type == Type::physMesh ||
             type == Type::modal || type == Type::bowed || type == Type::reedPipe || type == Type::drumKit)
             graph.envelopes[graph.envelope_count++] = index;
         if (type == Type::drumVoice || type == Type::mallet) graph.envelopes[graph.envelope_count++] = index;
@@ -1510,6 +1545,26 @@ struct Engine {
             st.ic2 = 2 * lp - st.ic2;
             const double out = mode == 0 ? lp : mode == 1 ? hp : mode == 2 ? bp : lp + hp;
             sig[0] = std::isfinite(out) ? std::clamp(out, -16.0, 16.0) : 0.0;
+            break;
+        }
+        case Type::sampler: {
+            const int length = n.sample_count;
+            if (!length) { sig[0] = 0; break; }
+            const auto *data = graph.pcm.data() + n.sample_start;
+            const bool gate = read(v, n, 1, v.held) > 0;
+            const int start = int(p[1] * length);
+            if (gate && !st.ready) { st.mode = 1; st.phase = start; }
+            st.ready = gate;
+            if (st.phase >= length) {
+                if (p[2] && gate) st.phase = start + std::fmod(st.phase - start, length - start);
+                else st.mode = 0;
+            }
+            if (!st.mode) { sig[0] = 0; break; }
+            const int pos = int(st.phase);
+            const double a = data[pos], b = pos + 1 < length ? data[pos + 1] : (p[2] && gate ? data[start] : 0);
+            sig[0] = (a + (b - a) * (st.phase - pos)) * p[3] / 32768;
+            const double semis = std::clamp(read(v, n, 0, 60) - p[0], -72.0, 72.0);
+            st.phase += 16000 / rate * std::exp2(semis / 12);
             break;
         }
         case Type::noise: {

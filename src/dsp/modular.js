@@ -102,6 +102,13 @@ export const MODULAR_TYPES = Object.freeze({
       // Where each note's cycle starts; spread copies so they do not start in step.
       phase: { min: 0, max: 1, default: 0, step: 0.01 },
     } },
+  sampler: { label: 'Sampler', category: 'Sources', keywords: 'wav pcm sample one shot loop',
+    inputs: ['pitch', 'gate'], outputs: ['out'], params: {
+      root: { min: 0, max: 127, default: 60, step: 1 },
+      start: { min: 0, max: 0.99, default: 0, step: 0.001 },
+      loop: { min: 0, max: 1, default: 0, step: 1, choices: ['One shot', 'Loop'], fixed: true },
+      level: { min: 0, max: 1, default: 0.7, step: 0.01 },
+    } },
   noise: { label: 'Noise', category: 'Sources', keywords: 'white pink random hiss breath',
     inputs: [], outputs: ['out'], params: {
       color: { min: 0, max: 1, default: 0, step: 1, choices: ['White', 'Pink'] },
@@ -661,7 +668,7 @@ const FX_TYPES = new Set(['echo', 'chorus', 'reverb', 'guitarAmp', 'soundboard',
 
 const LINE_TYPES = new Set(['string', 'physString', 'physMesh', 'synthNoise', 'comb', 'reedPipe']);
 // Modules that ring on after their gate falls; a released voice lives until they are quiet.
-const RINGING_TYPES = new Set(['drumKit', 'adsr', 'mseg', 'functionGen', 'string', 'physString', 'physBowed', 'physWind', 'physBrass', 'physPiano', 'physMesh', 'modal', 'bowed', 'reedPipe', 'mallet']);
+const RINGING_TYPES = new Set(['drumKit', 'adsr', 'sampler', 'mseg', 'functionGen', 'string', 'physString', 'physBowed', 'physWind', 'physBrass', 'physPiano', 'physMesh', 'modal', 'bowed', 'reedPipe', 'mallet']);
 const QUANTIZER_SCALES = [0xfff, 0xab5, 0x5ad, 0x295, 0x4a9];
 
 const searchWords = text => text.normalize('NFKC').toLowerCase().split(/[^\p{L}\p{M}\p{N}&]+/u).filter(Boolean);
@@ -753,7 +760,7 @@ export function modularRackPoint(node, index) {
 function modularCardHeight(type) {
   const def = MODULAR_TYPES[type];
   const controls = type === 'beatGrid' ? 185 : 74 * Object.keys(def.params).length;
-  return 110 + controls + 32 * Math.max(def.inputs.length, def.outputs.length) + (type === 'modal' ? 36 : 0);
+  return 110 + controls + 32 * Math.max(def.inputs.length, def.outputs.length) + (type === 'modal' ? 36 : type === 'sampler' ? 100 : 0);
 }
 
 /** Conservative space for the card header, knob rows, jack rows, and custom editors. */
@@ -1415,6 +1422,9 @@ export function compileModularPatch(raw) {
       raw.nodes.length < 1 || raw.nodes.length > 32 || raw.cables.length > 128)
     throw new Error('Invalid modular patch size');
   if (raw.version !== undefined && raw.version !== 1) throw new Error('Unsupported modular patch version');
+  let frames = 0;
+  if (raw.nodes.some(n => n?.pcm) && new TextEncoder().encode(JSON.stringify(raw)).length > MODULAR_PATCH_BYTES)
+    throw Error('Sample patch is larger than 64 KiB');
   const ids = new Map();
   const nodes = raw.nodes.map((n, i) => {
     if (!n || typeof n.id !== 'string' || !/^[A-Za-z0-9_-]{1,32}$/.test(n.id) ||
@@ -1434,7 +1444,19 @@ export function compileModularPatch(raw) {
       const value = Array.isArray(n.grid) ? n.grid[i] : n.params?.['step' + (i + 1)];
       return Number.isFinite(value) ? Math.round(clamp(value, 0, (1 << BEAT_GRID_LANES.length) - 1)) : 0;
     }) : undefined;
-    return { id: n.id, type: n.type, params, modalTable, grid, links: {}, paramLinks: {} };
+    const pcm = n.type === 'sampler' ? n.pcm : undefined;
+    let samples;
+    if (pcm !== undefined) {
+      if (typeof pcm !== 'string' || !pcm.length || pcm.length > 56000 || pcm.length % 4 ||
+          !/^[A-Za-z0-9+/]+={0,2}$/.test(pcm)) throw Error('Invalid sampler PCM');
+      const bytes = atob(pcm);
+      if (bytes.length % 2 || btoa(bytes) !== pcm) throw Error('Invalid sampler PCM');
+      frames += bytes.length / 2;
+      if (frames > 21000) throw Error('Sampler limit is 21000 frames per patch');
+      samples = Float32Array.from({ length: bytes.length / 2 }, (_, j) =>
+        ((bytes.charCodeAt(2 * j) | bytes.charCodeAt(2 * j + 1) << 8) << 16 >> 16) / 32768);
+    }
+    return { id: n.id, type: n.type, params, pcm, samples, modalTable, grid, links: {}, paramLinks: {} };
   });
   if (!nodes.some((n) => n.type === 'output' || n.type === 'fxOutput')) throw new Error('An audio output is required');
   const isGlobal = i => !!MODULAR_TYPES[nodes[i].type].global;
@@ -1514,9 +1536,9 @@ export function compileModularPatch(raw) {
       const key = c.from + '/' + c.port;
       return [key, { key, index: ids.get(c.from), port: c.port }];
     })).values()],
-    patch: { version: 1, macros, macroNames, nodes: nodes.map(({ id, type, params, modalTable, grid }, i) => {
+    patch: { version: 1, macros, macroNames, nodes: nodes.map(({ id, type, params, pcm, modalTable, grid }, i) => {
       const position = raw.nodes[i].position;
-      const saved = { id, type, params, ...(modalTable ? { modalTable } : {}), ...(grid ? { grid } : {}) };
+      const saved = { id, type, params, ...(pcm ? { pcm } : {}), ...(modalTable ? { modalTable } : {}), ...(grid ? { grid } : {}) };
       return Number.isFinite(position?.x) && Number.isFinite(position?.y)
         ? { ...saved, position: {
           x: Math.round(clamp(position.x, 0, MODULAR_POSITION_MAX)),
@@ -1646,7 +1668,7 @@ export function modular_set_patch(s, patch) {
   if (old && old.nodes.length === graph.nodes.length &&
       old.patch.cables.length === graph.patch.cables.length &&
       old.nodes.every((n, i) => JSON.stringify(n.modalTable) === JSON.stringify(graph.nodes[i].modalTable)) &&
-      old.nodes.every((n, i) => n.id === graph.nodes[i].id && n.type === graph.nodes[i].type) &&
+      old.nodes.every((n, i) => n.id === graph.nodes[i].id && n.pcm === graph.nodes[i].pcm && n.type === graph.nodes[i].type) &&
       old.patch.cables.every((c, i) => Object.keys(c).every(k => c[k] === graph.patch.cables[i][k]))) return;
   s.voices = Array.from({ length: MAX_VOICES }, (_, slot) => newVoice(graph.nodes.length, slot));
   s.clockPhases = new Float64Array(graph.nodes.length);
@@ -3001,6 +3023,24 @@ function sampleNode(s, v, i) {
       st.ic1 = 2 * bp - st.ic1; st.ic2 = 2 * lp - st.ic2;
       const out = mode === 0 ? lp : mode === 1 ? hp : mode === 2 ? bp : lp + hp;
       sig.out = Number.isFinite(out) ? clamp(out, -16, 16) : 0;
+      break;
+    }
+    case 'sampler': {
+      const data = n.samples;
+      if (!data) { sig.out = 0; break; }
+      const gate = read(v, n, 'gate', Number(v.held)) > 0;
+      const start = Math.floor(parameter(v, n, 'start') * data.length);
+      if (gate && !st.ready) { st.mode = 1; st.phase = start; }
+      st.ready = gate;
+      if (st.phase >= data.length) {
+        if (n.params.loop && gate) st.phase = start + (st.phase - start) % (data.length - start);
+        else st.mode = 0;
+      }
+      if (!st.mode) { sig.out = 0; break; }
+      const i = Math.floor(st.phase), a = data[i], b = data[i + 1] ?? (n.params.loop && gate ? data[start] : 0);
+      sig.out = (a + (b - a) * (st.phase - i)) * parameter(v, n, 'level');
+      const semis = clamp(read(v, n, 'pitch', 60) - parameter(v, n, 'root'), -72, 72);
+      st.phase += 16000 / s.sampleRate * Math.pow(2, semis / 12);
       break;
     }
     case 'noise': {
