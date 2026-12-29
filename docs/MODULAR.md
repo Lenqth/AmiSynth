@@ -231,7 +231,7 @@ The 26 additional instruments share the Traditional browser category with the or
 | Mukkuri, Khomus | Jaw Harp drives Mouth Cavity. Change the tongue LFO rate or disconnect its CV to set the opening manually. |
 | Hurdy Gurdy, Kokyu | Wheel Bow cycles friction with speed. Bow Articulation shapes repeated changes of bow direction. |
 
-Strummer staggers gates by pitch class within each C octave. Microtuning follows the nearest semitone on its pitch input. Both run independently in each voice. The original 24 slots retain their names and order. Biwa, Veena, Sarod, Nyckelharpa, Charango, Qanun, Oud, Kora, Hichiriki and Ney now include bridge or resonance processing. Reload the factory sound to hear the revision. Saved racks retain their original wiring.
+Strummer staggers gates by pitch class within each C octave, latching the delay when the input gate rises so later pitch bends, glide and knob changes do not reschedule that attack. Microtuning follows the nearest semitone on its pitch input. Both run independently in each voice. The original 24 slots retain their names and order. Biwa, Veena, Sarod, Nyckelharpa, Charango, Qanun, Oud, Kora, Hichiriki and Ney now include bridge or resonance processing. Reload the factory sound to hear the revision. Saved racks retain their original wiring.
 
 Run `node scripts/audition-modular-genres.js .cache/acoustic "Acoustic Models"` to audition the 26 new patches.
 

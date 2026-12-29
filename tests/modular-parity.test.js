@@ -650,6 +650,47 @@ for (const [name, patch] of Object.entries(PATCHES)) {
   });
 }
 
+// Probe the strum gate directly as audio so both DSP implementations must
+// obey the expected schedule, not merely match each other's output.
+const strumProbe = voice([
+  { id: 'strum', type: 'strummer', params: { spacing: 11, strings: 6 } },
+], [
+  { from: 'note', port: 'pitch', to: 'strum', input: 'pitch' },
+  { from: 'note', port: 'gate', to: 'strum', input: 'gate' },
+  { from: 'strum', port: 'out', to: 'out', input: 'audio' },
+]);
+const strumNotes = [
+  { key: 61, velocity: 100, on: 0, off: 1000 },
+  { key: 62, velocity: 100, on: 1200, off: 3000 },
+];
+const strumBends = [
+  { at: 240, data: [0xe0, 0, 80] }, // cross C# -> D after attack
+  { at: 1100, data: [0xe0, 0, 64] }, // center before next note
+  { at: 1250, data: [0xe0, 0, 32] }, // cross D -> C# before delayed attack
+];
+function assertStrumSchedule(bent, center) {
+  const edges = signal => Array.from(signal, (v, i) =>
+    (v > 0) !== (i > 0 && signal[i - 1] > 0) ? i : -1).filter(i => i >= 0);
+  assert.deepEqual(edges(center), [0, 1000, 1727, 3000]);
+  assert.deepEqual(edges(bent), edges(center));
+  assert.deepEqual(bent, center);
+}
+test('Web Strummer holds its attack schedule across pitch bends and subsequent notes', () => {
+  assertStrumSchedule(renderWeb(strumProbe, false, strumBends, [], strumNotes),
+    renderWeb(strumProbe, false, [], [], strumNotes));
+});
+test('Native Strummer holds its attack schedule across pitch bends and subsequent notes', {
+  skip: !existsSync(tool) && 'modular_render unavailable',
+}, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'amisynth-strum-'));
+  try {
+    assertStrumSchedule(renderNative(strumProbe, dir, false, strumBends, [], [], strumNotes),
+      renderNative(strumProbe, dir, false, [], [], [], strumNotes));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('CLAP note expressions reach the native MIDI / Note outputs', { skip: !existsSync(tool) && 'modular_render unavailable' }, () => {
   const probe = (port, scale, expressions) => {
     const patch = {

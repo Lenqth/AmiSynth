@@ -51,6 +51,23 @@ test('Articulation gates repeat and release, strums stagger and scales retain fr
   assert.ok(Math.abs(signal('microtuning', { note4: -13.69 }, 'out')[0] - 63.8631) < 1e-5);
 });
 
+test('Silk Courses bends the held pitch without retriggering the strum', () => {
+  const preset = models.find(({ preset }) => preset.name === 'Silk Courses').preset;
+  const state = play(preset.patch(), 48000, 61);
+  const strummer = state.graph.nodes.findIndex(n => n.type === 'strummer');
+  const midi = state.graph.nodes.findIndex(n => n.type === 'midi');
+  const gates = [];
+  for (let i = 0; i < 1200; i++) {
+    if (i === 240) modular_midi(state, 0xe0, 0, 80); // +50 cents at the default 2-semitone range
+    if (i === 1000) modular_midi(state, 0x80, 61, 0);
+    modular_render(state);
+    gates.push(state.voices[0].signals[strummer].out);
+    if (i === 240) assert.equal(state.voices[0].signals[midi].pitch, 61.5);
+  }
+  assert.ok(gates.slice(0, 1000).every(gate => gate === 1), "held gate must not drop");
+  assert.ok(gates.slice(1000).every(gate => gate === 0), "note-off must release the gate");
+});
+
 test('Acoustic patches sound, respond safely to pressure, and release', () => {
   for (const { preset } of models) {
     const state = play(preset.patch());

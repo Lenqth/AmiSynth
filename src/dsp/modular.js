@@ -3889,12 +3889,16 @@ function sampleNode(s, v, i) {
     }
     case 'strummer': {
       const gate = read(v, n, 'gate', 0);
-      const count = parameter(v, n, 'strings');
-      const note = Math.floor(read(v, n, 'pitch', 60) + 0.5);
-      const lane = Math.floor((note - 12 * Math.floor(note / 12)) * count / 12);
-      const delay = (parameter(v, n, 'reverse') > 0 ? count - lane - 1 : lane) * parameter(v, n, 'spacing');
+      // The incoming gate starts one strum. Keep its delay fixed even when
+      // bend, glide or a modulated knob changes before the attack.
+      if (gate > 0 && st.phase === 0) {
+        const count = parameter(v, n, 'strings');
+        const note = Math.floor(read(v, n, 'pitch', 60) + 0.5);
+        const lane = Math.floor((note - 12 * Math.floor(note / 12)) * count / 12);
+        st.value = (parameter(v, n, 'reverse') > 0 ? count - lane - 1 : lane) * parameter(v, n, 'spacing');
+      }
       st.phase = gate > 0 ? st.phase + 1000 / s.sampleRate : 0;
-      sig.out = st.phase >= delay ? gate : 0;
+      sig.out = gate > 0 && st.phase >= st.value ? gate : 0;
       break;
     }
     case 'ornament': {

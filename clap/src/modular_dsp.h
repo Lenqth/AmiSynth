@@ -2200,12 +2200,15 @@ struct Engine {
         }
         case Type::strummer: {
             const double gate = read(v, n, 0, 0);
-            const double count = p[1];
-            const double note = std::floor(read(v, n, 1, 60) + 0.5);
-            const double lane = std::floor((note - 12 * std::floor(note / 12)) * count / 12);
-            const double delay = (p[2] > 0 ? count - lane - 1 : lane) * p[0];
+            // Latch the scheduled attack at the start of the incoming gate.
+            if (gate > 0 && st.phase == 0) {
+                const double count = p[1];
+                const double note = std::floor(read(v, n, 1, 60) + 0.5);
+                const double lane = std::floor((note - 12 * std::floor(note / 12)) * count / 12);
+                st.value = (p[2] > 0 ? count - lane - 1 : lane) * p[0];
+            }
             st.phase = gate > 0 ? st.phase + 1000 / rate : 0;
-            sig[0] = st.phase >= delay ? gate : 0;
+            sig[0] = gate > 0 && st.phase >= st.value ? gate : 0;
             break;
         }
         case Type::ornament: {
