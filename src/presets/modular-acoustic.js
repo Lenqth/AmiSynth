@@ -32,7 +32,7 @@ const hits = [
   ['Bonang Mist', 'Southeast Asia', 'インドネシア ガムラン ボナン gamelan', .71, 'gongResonator', { decay: 2.3, spread: .71, bloom: .33 }],
   ['Tam Tam', 'East Asia', '銅鑼 ドラ gong', .68, 'gongResonator', { decay: 6, spread: .19, bloom: .87 }, ['transpose', { offset: -12 }]],
   ['Maracas', 'Latin America', 'マラカス shaker', .87, 'rattle', { density: .85, decay: .28, tone: .6 }],
-  ['Cabasa', 'Latin America', 'カバサ shaker', .94, 'rattle', { density: .51, decay: .56, tone: .74 }],
+  ['Bead Cabasa', 'Latin America', 'カバサ shaker', .94, 'rattle', { density: .51, decay: .56, tone: .74 }],
   ['Angklung', 'Southeast Asia', 'インドネシア アンクルン bamboo', .65, 'loadedMembrane', { loading: .9, decay: .34 }, ['bambooResonator', { size: .9, mix: .47 }]],
 ];
 const special = [
