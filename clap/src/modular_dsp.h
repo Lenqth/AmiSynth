@@ -1796,6 +1796,17 @@ struct Engine {
             sig[0] = x + (sum * k * 1.7 - x) * p[3];
             break;
         }
+        case Type::bitCrusher: {
+            const double x = read(v, n, 0);
+            if (st.phase <= 0) {
+                const double steps = std::exp2(p[0] - 1);
+                st.value = std::floor(std::clamp(x, -1.0, 1 - 1 / steps) * steps + 0.5) / steps;
+                st.phase = p[1];
+            }
+            st.phase--;
+            sig[0] = x + (st.value - x) * p[2];
+            break;
+        }
         case Type::ring: sig[0] = read(v, n, 0) * read(v, n, 1, 1) * p[0]; break;
         case Type::wavefolder: {
             const double input = read(v, n, 0);
