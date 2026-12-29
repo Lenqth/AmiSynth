@@ -39,11 +39,35 @@
   let observer;
   const graph = $derived(compileModularPatch(patch).patch);
   const presetIndex = $derived(modularPresetIndex(graph));
+  // WebView hosts can disable storage. Keep these lists usable for the open rack.
+  let temporaryLists = $state(false);
+  function readList(key) {
+    try {
+      const names = JSON.parse(localStorage.getItem('amisynth.modular.' + key) ?? '[]');
+      if (Array.isArray(names)) return names.filter(name => typeof name === 'string');
+    } catch { temporaryLists = true; }
+    return [];
+  }
+  function saveList(key, names) {
+    try { localStorage.setItem('amisynth.modular.' + key, JSON.stringify(names)); }
+    catch { temporaryLists = true; }
+    return names;
+  }
+  let favorites = $state(readList('favorites'));
+  let recent = $state(readList('recent'));
+  let shelf = $state('');
+  function star(name) {
+    favorites = saveList('favorites', favorites.includes(name)
+      ? favorites.filter(x => x !== name) : [...favorites, name]);
+  }
   let browsing = $state(false);
   let role = $state('');
   const roles = [...new Set(MODULAR_PRESETS.map(p => p.role))].sort();
   function loadPreset(index) {
-    if (MODULAR_PRESETS[index]) replace(MODULAR_PRESETS[index].patch());
+    const preset = MODULAR_PRESETS[index];
+    if (!preset) return;
+    replace(preset.patch());
+    recent = saveList('recent', [preset.name, ...recent.filter(x => x !== preset.name)].slice(0, 24));
   }
   let presetQuery = $state('');
   let presetCategory = $state('');
@@ -52,7 +76,15 @@
   const subgenres = $derived([...new Set(MODULAR_PRESETS
     .filter(preset => preset.category === presetCategory && preset.subgenre)
     .map(preset => preset.subgenre))].sort());
-  const presetMatches = $derived(searchModularPresets(presetQuery, presetCategory, presetSubgenre, role));
+  const presetMatches = $derived.by(() => {
+    const results = searchModularPresets(presetQuery, presetCategory, presetSubgenre, role);
+    if (shelf === 'stars') return results.filter(({ preset }) => favorites.includes(preset.name));
+    if (shelf === 'recent') {
+      const byName = new Map(results.map(item => [item.preset.name, item]));
+      return recent.map(name => byName.get(name)).filter(Boolean);
+    }
+    return results;
+  });
   const presetGroups = $derived.by(() => {
     const groups = new Map();
     for (const category of presetCategories) {
@@ -622,6 +654,13 @@
         {#each roles as name}<option value={name}>{name}</option>{/each}
       </select>
     </label>
+    <label>Collection
+      <select data-collection bind:value={shelf}>
+        <option value="">All presets</option>
+        <option value="stars">Favorites</option>
+        <option value="recent">Recently loaded</option>
+      </select>
+    </label>
     <button aria-expanded={browsing} onclick={() => browsing = !browsing}>Browse ({presetMatches.length})</button>
     <label>Preset genre
       <select bind:value={presetCategory} onchange={() => presetSubgenre = ''}>
@@ -680,13 +719,16 @@
   {#if browsing}
     <section class="bank" aria-label="Preset browser">
       <div class="bank-tools">
+        {#if temporaryLists}<small>Favorites and history are available in this session only.</small>{/if}
         <strong>{presetMatches.length} presets</strong>
-        <button onclick={() => { role = presetQuery = presetCategory = presetSubgenre = ''; }}>Reset filters</button>
+        <button onclick={() => { shelf = role = presetQuery = presetCategory = presetSubgenre = ''; }}>Reset filters</button>
         <button onclick={() => browsing = false}>Close browser</button>
       </div>
       <div class="bank-list">
         {#each presetMatches as { preset, index } (index)}
           <div class="bank-row" class:chosen={index === presetIndex}>
+            <button aria-label={'Favorite ' + preset.name} aria-pressed={favorites.includes(preset.name)}
+              onclick={() => star(preset.name)}>{favorites.includes(preset.name) ? '★' : '☆'}</button>
             <button class="bank-name" data-load={index} aria-pressed={index === presetIndex} onclick={() => loadPreset(index)}>
               <strong>{preset.name}</strong>
               <small>{[preset.role, preset.category, preset.subgenre, preset.style].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ')}</small>
