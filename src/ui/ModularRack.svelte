@@ -113,6 +113,8 @@
       if (id === ticket) previewStatus = 'Preview unavailable: ' + e.message;
     }
   }
+  let performing = $state(false);
+  const activeMacros = $derived(new Set(graph.nodes.filter(n => n.type === 'macro').map(n => n.params.index)));
   let browsing = $state(false);
   let role = $state('');
   const roles = [...new Set(MODULAR_PRESETS.map(p => p.role))].sort();
@@ -689,9 +691,12 @@
   </button>
 {/snippet}
 
-<section class="card modular" aria-label="Modular rack">
+<section class="card modular" class:performing aria-label="Modular rack">
   <div class="modular-toolbar">
-    <label>Add module
+    <button aria-pressed={performing} onclick={() => { performing = !performing; menu = null; }}>
+      {performing ? 'Full rack' : 'Performance'}
+    </button>
+    <label class="edit-only">Add module
       <select disabled={nodes.length >= 32} onchange={(e) => { if (e.currentTarget.value) add(e.currentTarget.value); e.currentTarget.value = ''; }}>
         <option value="">Select…</option>
         {#each Object.entries(MODULAR_TYPES) as [type, def]}
@@ -1008,19 +1013,28 @@
       </div>
     {/each}
   </div>
-  <h4>Macros</h4>
+  <h4>{performing ? 'Performance' : 'Macros'}</h4>
+  {#if performing && !activeMacros.size}
+    <p>No macros connected. Choose a factory preset and add performance macros, or connect a Macro CV in Full rack.</p>
+  {/if}
   <div class="macros">
     {#each Array(MODULAR_MACROS) as _, i}
       {@const label = graph.macroNames[i] || 'Macro ' + (i + 1)}
+      {#if !performing || activeMacros.has(i + 1)}
       <div class="macro-control">
+        {#if performing}
+          <strong>{label}</strong>
+        {:else}
         <input type="text" aria-label="Macro {i + 1} name" placeholder="Macro {i + 1}" value={graph.macroNames[i]}
           onchange={(e) => commit({ ...graph, macroNames: graph.macroNames.with(i, e.currentTarget.value.trim()) })} />
+        {/if}
         <div class="param-controls">
           <input type="range" aria-label={label} min="0" max="1" step="0.01" value={graph.macros[i]}
             oninput={(e) => setMacro(i, e.currentTarget.value)} />
           {@render numericValue(label, graph.macros[i], 0, 1, 0.01, false, (value) => setMacro(i, value))}
         </div>
       </div>
+      {/if}
     {/each}
   </div>
   {#if menu}
@@ -1047,6 +1061,10 @@
 </section>
 
 <style>
+  .performing .rack-scroll, .performing .modular-cables, .performing .edit-only,
+  .performing .zoom-controls, .performing .hint { display:none }
+  .performing .macro-control { flex:1 1 14rem; padding:1rem; border:1px solid var(--line,#667); border-radius:10px; font-size:1rem }
+  .performing .macro-control input[type=range] { height:2.5rem; flex:1; min-width:4rem }
   .bank { margin:0.6rem 0; border:1px solid var(--border, #748198); border-radius:8px; padding:0.6rem }
   .bank-tools,.bank-row { display:flex; gap:0.4rem; align-items:center; flex-wrap:wrap }
   .bank-tools { margin-bottom:0.5rem }
