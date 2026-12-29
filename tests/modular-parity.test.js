@@ -527,6 +527,13 @@ PATCHES[PATCH_FX] = {
 };
 TRANSPORT[PATCH_FX] = [{ at: 0, bpm: 160, playing: false, beat: 0 }, { at: 12000, bpm: 100, playing: true, beat: 4 }];
 
+PATCHES['Beat ramp'] = voice([
+  { id: 'shape', type: 'functionGen', params: { sync: 1, rise: 0.25, fall: 0.5 } },
+], [
+  { from: 'note', port: 'gate', to: 'shape', input: 'trigger' },
+  { from: 'shape', port: 'out', to: 'out', input: 'audio' },
+]);
+
 PATCHES['MSEG clocked loop'] = voice([
   { id: 'shape', type: 'mseg', params: { duration: 0.25, sync: 1, loop: 1, point3: 0.15 } },
 ], [

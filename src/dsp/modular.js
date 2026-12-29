@@ -299,6 +299,7 @@ export const MODULAR_TYPES = Object.freeze({
       fall: { min: 0.001, max: 5, default: 0.25, step: 0.001 },
       curve: { min: -1, max: 1, default: 0, step: 0.01 },
       loop: { min: 0, max: 1, default: 0, step: 1, choices: ['One shot', 'Loop'] },
+      sync: { min: 0, max: 1, default: 0, step: 1, choices: ['Seconds', 'Beats'], fixed: true },
     } },
   mseg: { label: 'Multi-stage Envelope', category: 'Modulation', keywords: 'mseg shape draw envelope loop gate sync',
     inputs: ['gate'], outputs: ['out'], params: {
@@ -3087,11 +3088,12 @@ function sampleNode(s, v, i) {
       }
       st.ready = trigger;
       sig.eoc = 0;
+      const speed = n.params.sync ? s.host.bpm / 60 : 1;
       if (st.mode === 1) {
-        st.phase = Math.min(1, st.phase + 1 / (s.sampleRate * parameter(v, n, 'rise')));
+        st.phase = Math.min(1, st.phase + speed / (s.sampleRate * parameter(v, n, 'rise')));
         if (st.phase === 1) st.mode = 2;
       } else if (st.mode === 2) {
-        st.phase = Math.max(0, st.phase - 1 / (s.sampleRate * parameter(v, n, 'fall')));
+        st.phase = Math.max(0, st.phase - speed / (s.sampleRate * parameter(v, n, 'fall')));
         if (st.phase === 0) {
           st.mode = 0;
           sig.eoc = 1;
