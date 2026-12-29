@@ -104,3 +104,37 @@ test('Short preset names stay unique and genre labels remain searchable', () => 
   assert.deepEqual(searchModularPresets('House', 'Drum Kits', 'House')
     .map(({ preset }) => preset.name), ['Loft Kit']);
 });
+
+test('Orchestra Hits are searchable, velocity sensitive and respond to each section control', () => {
+  const groups = ['Tutti', 'Retro', 'Brass', 'Strings', 'Impact'];
+  const hits = searchModularPresets('オケヒ', 'Orchestra Hits');
+  assert.equal(hits.length, 20);
+  for (const group of groups) {
+    const section = searchModularPresets('orchestra hit', 'Orchestra Hits', group);
+    assert.equal(section.length, 4);
+    for (const { preset } of section) {
+      const patch = preset.patch();
+      assert.deepEqual(patch.macroNames, ['Tone', 'Body', 'Bloom', 'Impact']);
+      function energy(velocity, macro = -1) {
+        const state = {};
+        modular_init(state, 16000);
+        const macros = [...patch.macros];
+        if (macro >= 0) macros[macro] = 1;
+        modular_set_patch(state, { ...patch, macros });
+        modular_midi(state, 0x90, 55, velocity);
+        let sum = 0;
+        for (let i = 0; i < 3200; i++) {
+          modular_render(state);
+          sum += state.out_l ** 2;
+        }
+        return sum;
+      }
+      const strong = energy(110);
+      assert.ok(Number.isFinite(strong) && strong > 1 && strong > 2 * energy(46), preset.name);
+      if (preset === section[0].preset) {
+        for (const [index, name] of patch.macroNames.entries())
+          assert.ok(Math.abs(energy(110, index) / strong - 1) > 0.001, preset.name + ' ' + name);
+      }
+    }
+  }
+});
