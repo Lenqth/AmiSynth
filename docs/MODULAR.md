@@ -211,7 +211,7 @@ Run `node scripts/audition-modular-genres.js .cache/fx "Transition FX"` for all 
 
 Select **Traditional** and filter by Japan, South Asia, West Asia, East Asia, Southeast Asia, North Asia, Africa, Latin America or Europe. Search by instrument name in English or Japanese, or try 雅楽, アンデス or 西アフリカ. The Instrument filter separates Pluck, Strings, Winds and Mallets.
 
-The first 24 patches use physical models. Play ornaments, drones and chord voicings yourself. The keyboard keeps its usual tuning. Try held clusters on Sho, short alternating strokes on Biwa and ringing arpeggios on Kantele. On Charango, Bouzouki and Qanun, adjust the detune offset in semitones to change the beating between strings. The air noise on the five flute patches follows the breath envelope.
+The first 24 patches use physical models. Play ornaments, drones and chord voicings yourself. The keyboard keeps its usual tuning. Try held clusters on Sho (笙), short alternating strokes on Biwa and ringing arpeggios on Kantele. On Sho, use aftertouch or the modulation wheel to bring out the fourth partial. Two pitch-tracking bandpass filters emphasize the second and fourth partials of the free reed, following the [Stanford Gagaku spectrum examples](https://gagaku.stanford.edu/en/woodwinds/sho/). On Charango, Bouzouki and Qanun, adjust the detune offset in semitones to change the beating between strings. The air noise on the five flute patches follows the breath envelope.
 
 Run `node scripts/audition-modular-genres.js .cache/traditional Traditional` to render individual WAVs and a level-matched reel in browser order.
 

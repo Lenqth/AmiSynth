@@ -27,7 +27,9 @@ const banks = [
     ['Biwa', '琵琶 びわ lute', 'Accent short, buzzing downstrokes', pluck(4, 1150, 180, .067, .89, .46, .78, .34, .38)],
     ['Sanshin', '三線 さんしん 沖縄 Okinawa', 'Alternate crisp single notes with rests', pluck(5, 920, 145, .145, .74, .57, .56, .23, .06)],
     ['Hichiriki', '篳篥 ひちりき 雅楽 gagaku reed', 'Bend into sustained nasal tones', wind(-9, 3, 47, .72, .09, .55, 15, 4.6)],
-    ['Sho', '笙 しょう 雅楽 gagaku mouth organ', 'Hold overlapping clusters', wind(-8, 4, 135, .41, .024, .42, 0, 5, 3)],
+    ['Sho', '笙 しょう 雅楽 合竹 aitake gagaku mouth organ', 'Overlap high notes and use pressure to brighten the pipes',
+      { ...wind(-11.5, 4, 210, .48, .052, .2, 0, 5), phys_release_ms: 480, phys_room_mix: .2,
+        phys_room_decay_ms: 1750, phys_stereo_width: .29, phys_velocity_amount: .58 }],
   ]],
   ['South Asia', '南アジア インド India', [
     ['Sarod', 'サロード lute', 'Use slides between bright plucks', pluck(2, 3200, 710, .085, .86, .23, .42, .18, .09)],
@@ -92,6 +94,29 @@ function voice(name, params) {
     link(input.from, 'blend', 'a');
     link(layer, 'blend', 'b');
     input.from = 'blend';
+  }
+  if (name === 'Sho') {
+    // Boost the second and fourth partials of each reed. Both passbands follow
+    // MIDI pitch (including bends), with cutoffs specified at middle C.
+    const input = cables.find(c => c.to === 'dynamics' && c.input === 'audio');
+    add('pipes', 'mix4', { a: .66, b: .16, c: .26, d: 0 }, 3);
+    link(input.from, 'pipes', 'a');
+    input.from = 'pipes';
+    for (const [id, cutoff, port] of [['second', 523, 'b'], ['fourth', 1047, 'c']]) {
+      add(id, 'vcf', { mode: 2, cutoff, keytrack: 1, resonance: .88 }, 2);
+      link('wind', id, 'audio');
+      link('note', id, 'pitch', 'pitch');
+      link(id, 'pipes', port);
+    }
+    // The fourth partial blooms after the reed speaks. Both wheel and
+    // aftertouch can swell a held chord without changing its pitch.
+    const breath = nodes.find(n => n.id === 'breath');
+    Object.assign(breath.params, { decay: .92, sustain: .96, release: .32, curve: 0 });
+    add('bloom', 'mix4', { a: .27, b: .13, c: .1, d: 0 }, 1);
+    link('breath', 'bloom', 'a');
+    link('note', 'bloom', 'b', 'pressure');
+    link('note', 'bloom', 'c', 'mod');
+    link('bloom', 'pipes', 'param:c');
   }
   if (air.has(name)) {
     const [cutoff, level] = air.get(name);
