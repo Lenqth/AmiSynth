@@ -781,6 +781,28 @@ export function modularCardsOverlap(a, b, gap = 0) {
     a.y < b.y + b.height + gap && b.y < a.y + a.height + gap;
 }
 
+// Lay out a copy in signal order. Delay writes are excluded from the dependency
+// graph, just as they are in the renderer, so feedback paths remain legal.
+export function arrangeModularPatch(raw) {
+  const { patch, order, globals } = compileModularPatch(raw);
+  const { pad, column } = MODULAR_RACK;
+  const columns = 1 + Math.floor((MODULAR_POSITION_MAX - pad) / column);
+  const free = Array(columns).fill(pad);
+  const depth = new Map();
+  for (const i of [...order, ...globals]) {
+    const node = patch.nodes[i];
+    const inputs = node.type === 'delay' ? [] : patch.cables.filter(c => c.to === node.id);
+    const desired = Math.max(0, ...inputs.map(c => (depth.get(c.from) ?? -1) + 1));
+    let col = Math.min(columns - 1, desired);
+    while (col < columns && free[col] > MODULAR_POSITION_MAX) col++;
+    if (col === columns) col = free.indexOf(Math.min(...free));
+    node.position = { x: pad + column * col, y: free[col] };
+    free[col] += modularCardHeight(node.type) + 22;
+    depth.set(node.id, col);
+  }
+  return patch;
+}
+
 function layoutFactoryPatch(patch) {
   const positions = patch.nodes.map(modularRackPoint);
   const order = patch.nodes.map((_, i) => i).sort((a, b) => positions[a].y - positions[b].y);
