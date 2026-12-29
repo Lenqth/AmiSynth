@@ -146,16 +146,23 @@ int main(int argc, char **argv) {
             }, [] {}, true);
             check(!sentinel_dispatched, "GUI initialization re-entered the host before create returned");
             editor.show(true);
+            // Only probe the window created on this test thread. Other windows
+            // (including a browser tab) can have the same title.
+            HWND floating = nullptr;
+            while ((floating = FindWindowExW(nullptr, floating, L"AmiSynthModularEditor", L"AmiSynth Modular"))) {
+                if (GetWindowThreadProcessId(floating, nullptr) == GetCurrentThreadId()) break;
+            }
+            check(floating != nullptr, "Floating editor window missing");
             {
-                const HWND floating = FindWindowW(nullptr, L"AmiSynth Modular");
+                if (IsIconic(floating)) ShowWindow(floating, SW_RESTORE);
                 RECT frame{}; GetWindowRect(floating, &frame);
                 const POINT caption{(frame.left + frame.right) / 2, frame.top + GetSystemMetrics(SM_CYFRAME) + GetSystemMetrics(SM_CYCAPTION) / 2};
                 check(floating && SendMessageW(floating, WM_NCHITTEST, 0, MAKELPARAM(caption.x, caption.y)) == HTCAPTION,
                     "Floating editor caption cannot be dragged");
             }
-            const auto pump = [](const std::function<bool()> &done) {
+            const auto pump = [](const std::function<bool()> &done, ULONGLONG timeout = 20000) {
                 const auto start = GetTickCount64();
-                while (!done() && GetTickCount64() - start < 20000) {
+                while (!done() && GetTickCount64() - start < timeout) {
                     MSG message;
                     while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&message); DispatchMessageW(&message); }
                     MsgWaitForMultipleObjects(0, nullptr, FALSE, 10, QS_ALLINPUT);
@@ -166,7 +173,6 @@ int main(int argc, char **argv) {
             check(sentinel_dispatched, "Host reentrancy probe was never dispatched");
             if (argc > 1 && std::strcmp(argv[argc - 1], "--gui-drag") == 0) {
                 // Manual check: moves the real mouse cursor to drag the floating caption.
-                const HWND floating = FindWindowW(nullptr, L"AmiSynth Modular");
                 RECT before{}; GetWindowRect(floating, &before);
                 SetForegroundWindow(floating);
                 const int x = (before.left + before.right) / 2 - 150, y = before.top + GetSystemMetrics(SM_CYFRAME) + GetSystemMetrics(SM_CYCAPTION) / 2;
@@ -259,7 +265,8 @@ int main(int argc, char **argv) {
                   await window.amisynthBridge({action:'smoke-result',ok:true,presets:presets.length,nodes:7,cutoff:1700});
                 })().catch(e=>window.amisynthBridge({action:'smoke-result',ok:false,error:e.message}));
             )JS");
-            check(pump([&] { return finished; }) && passed, "Editor UI interactions failed");
+            // Each preset may take a 50 ms poll plus layout and bridge time.
+            check(pump([&] { return finished; }, 20000 + 250 * std::size(kPresets)) && passed, "Editor UI interactions failed");
             if (argc > 2 && std::strcmp(argv[2], "--gui-drag") != 0) {
                 bool captured = false, capture_ok = false;
                 editor.capture_png(argv[2], [&](bool ok) { captured = true; capture_ok = ok; });
