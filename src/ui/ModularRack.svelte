@@ -1,4 +1,5 @@
 <script>
+  import { renderPreview } from '../lib/modular-preview.js';
   import { onMount, tick } from 'svelte';
   import {
     BEAT_GRID_LANES, BEAT_GRID_MAX_STEPS,
@@ -60,12 +61,52 @@
     favorites = saveList('favorites', favorites.includes(name)
       ? favorites.filter(x => x !== name) : [...favorites, name]);
   }
+  let context, playing, ticket = 0;
+  let previewStatus = $state('');
+  function stopPreview() {
+    ticket++;
+    playing?.stop();
+    playing = null;
+    previewStatus = '';
+  }
+  onMount(() => () => {
+    stopPreview();
+    context?.close();
+  });
+  async function listen(preset) {
+    stopPreview();
+    const id = ticket;
+    try {
+      previewStatus = 'Rendering ' + preset.name;
+      context ??= new AudioContext();
+      await context.resume();
+      if (id !== ticket) return;
+      const clip = await renderPreview(preset, () => id !== ticket);
+      if (!clip || id !== ticket) return;
+      const buffer = context.createBuffer(2, clip.left.length, clip.rate);
+      buffer.copyToChannel(clip.left, 0);
+      buffer.copyToChannel(clip.right, 1);
+      const level = context.createGain();
+      level.gain.value = Math.min(1, 0.65 / clip.peak);
+      playing = context.createBufferSource();
+      playing.buffer = buffer;
+      playing.connect(level).connect(context.destination);
+      playing.onended = () => {
+        if (id === ticket) { previewStatus = ''; playing = null; }
+      };
+      playing.start();
+      previewStatus = 'Playing ' + preset.name;
+    } catch (e) {
+      if (id === ticket) previewStatus = 'Preview unavailable: ' + e.message;
+    }
+  }
   let browsing = $state(false);
   let role = $state('');
   const roles = [...new Set(MODULAR_PRESETS.map(p => p.role))].sort();
   function loadPreset(index) {
     const preset = MODULAR_PRESETS[index];
     if (!preset) return;
+    stopPreview();
     replace(preset.patch());
     recent = saveList('recent', [preset.name, ...recent.filter(x => x !== preset.name)].slice(0, 24));
   }
@@ -661,7 +702,7 @@
         <option value="recent">Recently loaded</option>
       </select>
     </label>
-    <button aria-expanded={browsing} onclick={() => browsing = !browsing}>Browse ({presetMatches.length})</button>
+    <button aria-expanded={browsing} onclick={() => { stopPreview(); browsing = !browsing; }}>Browse ({presetMatches.length})</button>
     <label>Preset genre
       <select bind:value={presetCategory} onchange={() => presetSubgenre = ''}>
         <option value="">All genres</option>
@@ -722,13 +763,18 @@
         {#if temporaryLists}<small>Favorites and history are available in this session only.</small>{/if}
         <strong>{presetMatches.length} presets</strong>
         <button onclick={() => { shelf = role = presetQuery = presetCategory = presetSubgenre = ''; }}>Reset filters</button>
-        <button onclick={() => browsing = false}>Close browser</button>
+        <button onclick={() => { stopPreview(); browsing = false; }}>Close browser</button>
+      </div>
+      <div class="bank-tools">
+        <button disabled={!previewStatus} onclick={stopPreview}>Stop preview</button>
+        <small role="status">{previewStatus || 'Preview uses system audio outside the project.'}</small>
       </div>
       <div class="bank-list">
         {#each presetMatches as { preset, index } (index)}
           <div class="bank-row" class:chosen={index === presetIndex}>
             <button aria-label={'Favorite ' + preset.name} aria-pressed={favorites.includes(preset.name)}
               onclick={() => star(preset.name)}>{favorites.includes(preset.name) ? '★' : '☆'}</button>
+            <button aria-label={'Preview ' + preset.name} onclick={() => listen(preset)}>▶</button>
             <button class="bank-name" data-load={index} aria-pressed={index === presetIndex} onclick={() => loadPreset(index)}>
               <strong>{preset.name}</strong>
               <small>{[preset.role, preset.category, preset.subgenre, preset.style].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ')}</small>
