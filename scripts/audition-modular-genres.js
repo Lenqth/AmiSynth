@@ -8,7 +8,7 @@ import { integratedLoudness } from '../src/lib/loudness.js';
 import { encodeWav } from '../src/lib/audiofile.js';
 
 const [, , dir = '.cache/modular-genres', query = ''] = process.argv;
-const presets = MODULAR_PRESETS.filter(p => ['Modular Synth', 'Modular Drums', 'Modular Ensemble', 'Modular FX', 'Motion Synth'].includes(p.source)
+const presets = MODULAR_PRESETS.filter(p => ['Modular Synth', 'Modular Drums', 'Modular Ensemble', 'Modular FX', 'Motion Synth', 'Traditional'].includes(p.source)
   && [p.name, p.category, p.subgenre, p.tags, p.source].join(' ').toLowerCase().includes(query.toLowerCase()));
 if (!presets.length) throw Error('No matching presets');
 mkdirSync(dir, { recursive: true });

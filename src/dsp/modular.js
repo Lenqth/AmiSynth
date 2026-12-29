@@ -5,6 +5,7 @@ import { BRASS_MIN_DRIVE, BRASS_MULTS, BRASS_NOTE0, BRASS_SHARP, MATERIALS } fro
 import { HAT_RATIOS } from './drums.js';
 import { WT_BANK_NAMES, wt_build, wt_sample } from './wavetable.js';
 import { MOTION_PRESETS } from '../presets/modular-motion.js';
+import { TRADITIONAL_PRESETS } from '../presets/modular-traditional.js';
 import { TRANSITION_FX } from '../presets/modular-fx.js';
 import { ENSEMBLE_HITS } from '../presets/modular-hits.js';
 import { MODULAR_GENRE_PRESETS } from '../presets/modular-genres.js';
@@ -1084,7 +1085,7 @@ FACTORY_PATCHES.push(
       { material: 3, decay: 2.6, release: 0.85, brightness: 0.7, level: 0.36 }, 1.004) },
 );
 
-FACTORY_PATCHES.push(...ENSEMBLE_HITS, ...TRANSITION_FX, ...MOTION_PRESETS);
+FACTORY_PATCHES.push(...ENSEMBLE_HITS, ...TRANSITION_FX, ...MOTION_PRESETS, ...TRADITIONAL_PRESETS);
 
 const MANUAL_CATEGORIES = {
   Basic: ['Subtractive', 'Macro Morph'],
