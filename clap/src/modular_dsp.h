@@ -1777,6 +1777,25 @@ struct Engine {
             sig[0] = sum * p[2];
             break;
         }
+        case Type::formant: {
+            constexpr double FORMANTS[3][5] = {{800, 500, 300, 500, 350}, {1150, 1750, 2250, 850, 700}, {2900, 2450, 3000, 2400, 2250}};
+            const double x = read(v, n, 0), vowel = p[0];
+            const int index = std::min(3, int(vowel));
+            const double k = p[2];
+            double sum = 0;
+            for (int band = 0; band < 3; band++) {
+              const auto &row = FORMANTS[band];
+              const double hz = (row[index] + (vowel - index) * (row[index + 1] - row[index])) * p[1];
+              const double g = std::tan(kPi * std::min(0.45, hz / rate));
+              const double bp = (st.y1[band] + g * (x - st.y2[band])) / (1 + g * (g + k));
+              const double lp = st.y2[band] + g * bp;
+              st.y1[band] = 2 * bp - st.y1[band];
+              st.y2[band] = 2 * lp - st.y2[band];
+              sum += bp * (1 - 0.25 * band);
+            }
+            sig[0] = x + (sum * k * 1.7 - x) * p[3];
+            break;
+        }
         case Type::ring: sig[0] = read(v, n, 0) * read(v, n, 1, 1) * p[0]; break;
         case Type::wavefolder: {
             const double input = read(v, n, 0);
