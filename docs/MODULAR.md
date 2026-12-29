@@ -207,6 +207,14 @@ A short tap triggers a complete one-shot. Start on middle C (MIDI 60). Noise swe
 
 Run `node scripts/audition-modular-genres.js .cache/fx "Transition FX"` for all 30 effects, or use a group name such as `Downlifters` to narrow the selection.
 
+### Traditional
+
+Select **Traditional** and filter by Japan, South Asia, West Asia, Africa, Latin America or Europe. Search by instrument name in English or Japanese, or try 雅楽, アンデス or 西アフリカ. The Instrument filter separates Pluck, Strings, Winds and Mallets.
+
+These 24 patches use physical models. Play ornaments, drones and chord voicings yourself. The keyboard keeps its usual tuning. Try held clusters on Sho, short alternating strokes on Biwa and ringing arpeggios on Kantele. On Charango, Bouzouki and Qanun, adjust the detune offset in semitones to change the beating between strings. The air noise on the five flute patches follows the breath envelope.
+
+Run `node scripts/audition-modular-genres.js .cache/traditional Traditional` to render individual WAVs and a level-matched reel in browser order.
+
 ### Motion Synth
 
 Choose Vintage FM, Future Bass, Vocal Synth, Chiptune, Industrial or Lo-Fi under Motion Synth and use Instrument to narrow the 36 sounds. FM patches route an envelope to the index. Try a sustained chord on Blush Gate for a two-beat contour or a bass note on Valve Sequence for a one-beat pulse. Use the Vowel macro on Copper Mouth to sweep the resonances.
