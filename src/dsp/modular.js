@@ -4,6 +4,7 @@
 import { BRASS_MIN_DRIVE, BRASS_MULTS, BRASS_NOTE0, BRASS_SHARP, MATERIALS } from './phys.js';
 import { HAT_RATIOS } from './drums.js';
 import { WT_BANK_NAMES, wt_build, wt_sample } from './wavetable.js';
+import { TRANSITION_FX } from '../presets/modular-fx.js';
 import { ENSEMBLE_HITS } from '../presets/modular-hits.js';
 import { MODULAR_GENRE_PRESETS } from '../presets/modular-genres.js';
 import { MODULAR_DRUM_PRESETS } from '../presets/modular-drums.js';
@@ -612,7 +613,7 @@ const LINE_TYPES = new Set(['string', 'physString', 'physMesh', 'synthNoise', 'c
 const RINGING_TYPES = new Set(['drumKit', 'adsr', 'functionGen', 'string', 'physString', 'physBowed', 'physWind', 'physBrass', 'physPiano', 'physMesh', 'modal', 'bowed', 'reedPipe', 'mallet']);
 const QUANTIZER_SCALES = [0xfff, 0xab5, 0x5ad, 0x295, 0x4a9];
 
-const searchWords = text => text.toLowerCase().split(/[^a-z0-9&]+/).filter(Boolean);
+const searchWords = text => text.normalize('NFKC').toLowerCase().split(/[^\p{L}\p{M}\p{N}&]+/u).filter(Boolean);
 
 /**
  * Modules matching a search, best first. Every query word must start a word of the module's
@@ -995,7 +996,7 @@ FACTORY_PATCHES.push(
       { material: 3, decay: 2.6, release: 0.85, brightness: 0.7, level: 0.36 }, 1.004) },
 );
 
-FACTORY_PATCHES.push(...ENSEMBLE_HITS);
+FACTORY_PATCHES.push(...ENSEMBLE_HITS, ...TRANSITION_FX);
 
 const MANUAL_CATEGORIES = {
   Basic: ['Subtractive', 'Macro Morph'],
@@ -1017,8 +1018,14 @@ export const MODULAR_PRESETS = FACTORY_PATCHES.map(({ patch, ...metadata }) => (
   patch: () => layoutFactoryPatch(patch()),
 }));
 
+const presetAliases = new Map(Object.entries({
+  ベース: 'bass', パッド: 'pad', リード: 'lead', プラック: 'pluck',
+  キック: 'kick', スネア: 'snare', ピアノ: 'piano', シンセ: 'synth',
+  ハウス: 'house', テクノ: 'techno', トランス: 'trance', アンビエント: 'ambient',
+}));
+
 export function searchModularPresets(query, category = '', subgenre = '') {
-  const words = searchWords(query);
+  const words = searchWords(query).map(word => presetAliases.get(word) ?? word);
   return MODULAR_PRESETS.flatMap((preset, index) => {
     if (category && preset.category !== category) return [];
     if (subgenre && preset.subgenre !== subgenre) return [];
