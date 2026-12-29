@@ -191,7 +191,20 @@
   const wiredInputs = $derived(new Set(graph.cables.map(c => jackKey(c.to, c.input, 'in'))));
   const wiredOutputs = $derived(new Set(graph.cables.map(c => jackKey(c.from, c.port, 'out'))));
   const outputCount = $derived(nodes.filter(n => n.type === 'output').length);
-  const colors = ['#ffb547', '#71c7ff', '#91e6b3', '#f499b8', '#c3a7ff'];
+  const signalColors = { Audio: '#ffb547', Pitch: '#71c7ff', Gate: '#91e6b3', CV: '#f499b8', Other: '#c3a7ff' };
+  const signalKinds = $derived.by(() => {
+    const types = new Map(nodes.map(n => [n.id, n.type]));
+    return graph.cables.map(({ from, port, input }) => {
+      if (input === 'pitch') return 'Pitch';
+      if (['gate', 'trigger', 'clock', 'reset', 'run', 'choke', 'sync'].includes(input)) return 'Gate';
+      if (input.startsWith('param:') || ['gain', 'cutoff', 'velocity', 'fm', 'pm', 'index'].includes(input)) return 'CV';
+      if (['audio', 'left', 'right', 'key'].includes(input)) return 'Audio';
+      if (port === 'pitch') return 'Pitch';
+      if (['gate', 'reset', 'eoc', 'sync'].includes(port)) return 'Gate';
+      if (['midi', 'macro', 'mseg', 'adsr', 'lfo', 'cv', 'functionGen', 'sh'].includes(types.get(from))) return 'CV';
+      return 'Other';
+    });
+  });
 
   function measure() {
     if (!rack) return;
@@ -1048,9 +1061,9 @@
             {@const d = curve(a, b)}
             {@const f = showSignals ? flow[c.from + '/' + c.port] : null}
             {#if f && f.level > 0.01}
-              <path class="signal-glow" {d} stroke={colors[i % colors.length]} style:stroke-width={6 + 10 * f.level} stroke-opacity={0.55 * f.level} />
+              <path class="signal-glow" {d} stroke={signalColors[signalKinds[i]]} style:stroke-width={6 + 10 * f.level} stroke-opacity={0.55 * f.level} />
             {/if}
-            <path data-wire={c.to + '/' + c.input} {d} stroke={colors[i % colors.length]} style:stroke-width={f ? 2 + 3 * f.swing : null} />
+            <path data-wire={c.to + '/' + c.input} {d} stroke={signalColors[signalKinds[i]]} style:stroke-width={f ? 2 + 3 * f.swing : null} />
             {#if f && f.swing > 0.02}
               <path class="signal-flow" {d} style:stroke-width={2 + 3 * f.swing} stroke-opacity={0.25 + 0.65 * f.swing}
                 stroke-dasharray="{f.period * 0.55} {f.period * 0.45}" stroke-dashoffset={f.offset % f.period} />
@@ -1066,10 +1079,18 @@
     </div>
     </div>
   </div>
-  <h4>Patch cables</h4>
+  {#if !performing}
+    <h4>Patch cables</h4>
+    <div class="signal-key">
+      {#each Object.entries(signalColors) as [name, color]}
+        <span style:border-color={color}>{name}</span>
+      {/each}
+    </div>
+  {/if}
   <div class="modular-cables">
     {#each graph.cables as c, i (`${c.to}/${c.input}`)}
-      <div class="modular-cable" style:border-color={colors[i % colors.length]}>
+      <div class="modular-cable" style:border-color={signalColors[signalKinds[i]]}>
+        <small>{signalKinds[i]}</small>
         <code>{c.from}.{c.port} → {c.to}.{c.input}</code>
         <button onclick={() => disconnect(c.to, c.input)}
           aria-label="Disconnect {c.to} input {c.input}">×</button>
@@ -1124,6 +1145,9 @@
 </section>
 
 <style>
+  .signal-key { display:flex; flex-wrap:wrap; gap:1rem; margin-bottom:0.5rem }
+  .signal-key span { font-size:0.8rem; border-bottom:3px solid }
+  .modular-cable small { font-size:0.7rem }
   .sample-load input { display:block; width:100% }
   .envelope { width:100%; background:#122233; color:#62daca; cursor:crosshair; touch-action:none }
   .point-controls { display:flex; justify-content:space-between }
