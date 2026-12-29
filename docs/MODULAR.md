@@ -209,11 +209,31 @@ Run `node scripts/audition-modular-genres.js .cache/fx "Transition FX"` for all 
 
 ### Traditional
 
-Select **Traditional** and filter by Japan, South Asia, West Asia, Africa, Latin America or Europe. Search by instrument name in English or Japanese, or try 雅楽, アンデス or 西アフリカ. The Instrument filter separates Pluck, Strings, Winds and Mallets.
+Select **Traditional** and filter by Japan, South Asia, West Asia, East Asia, Southeast Asia, North Asia, Africa, Latin America or Europe. Search by instrument name in English or Japanese, or try 雅楽, アンデス or 西アフリカ. The Instrument filter separates Pluck, Strings, Winds and Mallets.
 
-These 24 patches use physical models. Play ornaments, drones and chord voicings yourself. The keyboard keeps its usual tuning. Try held clusters on Sho, short alternating strokes on Biwa and ringing arpeggios on Kantele. On Charango, Bouzouki and Qanun, adjust the detune offset in semitones to change the beating between strings. The air noise on the five flute patches follows the breath envelope.
+The first 24 patches use physical models. Play ornaments, drones and chord voicings yourself. The keyboard keeps its usual tuning. Try held clusters on Sho, short alternating strokes on Biwa and ringing arpeggios on Kantele. On Charango, Bouzouki and Qanun, adjust the detune offset in semitones to change the beating between strings. The air noise on the five flute patches follows the breath envelope.
 
 Run `node scripts/audition-modular-genres.js .cache/traditional Traditional` to render individual WAVs and a level-matched reel in browser order.
+
+### Acoustic Models in Traditional
+
+The 26 additional instruments share the Traditional browser category with the original 24. Search for **Acoustic Models** to isolate this set. These are simplified, playable synthesis models. The pipes use shaped oscillators, the drums use banks of damped modes and the instrument names indicate the intended sound. Use **Physical** and **Modulation** in the block browser to build your own racks.
+
+| Patch to try | Blocks and playing tips |
+| --- | --- |
+| Tsugaru Snap, Jawari Bloom | Buzz Bridge adds asymmetric contact above Gap. Hand Muting damps the signal with pressure and on release. Sympathetic Resonator follows pitch and adds six related modes. |
+| Silk Courses, Mandolin Roll | Coupled Strings exchanges energy between two detuned modes. Play a C major chord through Strummer or hold a note through Tremolo Picker. |
+| Gourd Lute, Open Fifths | Body Resonator adds soundbox modes. Expressive Slide approaches the note from a semitone offset. Microtuning offsets each pitch class in cents, starting at C. Open Fifths adjusts the white keys for C major. |
+| Ryuteki, Shinobue, Mura Breath | Breath Controller accepts gate and pressure. Press harder on Ryuteki to cross the Air Jet register break. Ornament adds a short grace note. |
+| Zurna, Sheng, Highland Pipes | Double Reed controls gap and stiffness. Free Reed Bank detunes three reeds. Drone Pipe adds a fixed root and optional fifth per voice. Play single notes to avoid stacking drones. |
+| Tabla Bayan, Daf, Bonang Mist | Pressure bends and damps Loaded Membrane. Skin & Snare adds noise following the drum envelope. Gong Resonator varies modal pitch with strike strength. |
+| Maracas, Angklung | Rattle / Seed sets a collision density and decay. Bamboo Resonator reinforces a pitched series of tube modes. |
+| Mukkuri, Khomus | Jaw Harp drives Mouth Cavity. Change the tongue LFO rate or disconnect its CV to set the opening manually. |
+| Hurdy Gurdy, Kokyu | Wheel Bow cycles friction with speed. Bow Articulation shapes repeated changes of bow direction. |
+
+Strummer staggers gates by pitch class within each C octave. Microtuning follows the nearest semitone on its pitch input. Both run independently in each voice. The original 24 slots retain their names and order. Biwa, Veena, Sarod, Nyckelharpa, Charango, Qanun, Oud, Kora, Hichiriki and Ney now include bridge or resonance processing. Reload the factory sound to hear the revision. Saved racks retain their original wiring.
+
+Run `node scripts/audition-modular-genres.js .cache/acoustic "Acoustic Models"` to audition the 26 new patches.
 
 ### Motion Synth
 

@@ -67,6 +67,19 @@ const air = new Map([
 ]);
 const courses = new Map([['Charango', 7], ['Bouzouki', -5], ['Qanun', 3]]);
 
+const colors = new Map([
+  ['Biwa', ['buzzBridge', { gap: .026, buzz: .44, damping: .2 }]],
+  ['Veena', ['buzzBridge', { gap: .042, buzz: .38, curvature: .6 }]],
+  ['Sarod', ['sympatheticBank', { interval: 0, mix: .24, decay: 1.65 }]],
+  ['Nyckelharpa', ['sympatheticBank', { interval: 7, mix: .18, decay: 1.1 }]],
+  ['Charango', ['coupledStrings', { coupling: .64, mix: .21, decay: .63 }]],
+  ['Qanun', ['coupledStrings', { coupling: .24, mix: .23, decay: 1.76 }]],
+  ['Oud', ['bodyResonator', { size: .8, mix: .2 }]],
+  ['Kora', ['bodyResonator', { size: .56, mix: .17 }]],
+  ['Hichiriki', ['mouthCavity', { size: .7, mix: .14 }]],
+  ['Ney', ['mouthCavity', { size: .32, mix: .17 }]],
+]);
+
 function voice(name, params) {
   const patch = modularFromPhysical({ phys_room_mix: 0.12, ...params });
   const { nodes, cables } = patch;
@@ -99,6 +112,17 @@ function voice(name, params) {
     link('note', 'course', 'gate', 'gate');
     link('note', 'course', 'velocity', 'velocity');
     blend('course', .88, .61);
+  }
+  // Preserve the dry instrument and its MIDI routing. Put the bridge or
+  // resonator before velocity and the room send, including both courses.
+  const color = colors.get(name);
+  if (color) {
+    const [type, settings] = color;
+    const input = cables.find(c => c.to === 'dynamics' && c.input === 'audio');
+    add('color', type, settings, 4);
+    link(input.from, 'color', 'audio');
+    if (type === 'sympatheticBank' || type === 'coupledStrings') link('note', 'color', 'pitch', 'pitch');
+    input.from = 'color';
   }
   return patch;
 }

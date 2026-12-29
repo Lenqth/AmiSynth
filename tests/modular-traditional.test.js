@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { compileModularPatch, modularPresetIndex, searchModularPresets } from '../src/dsp/modular.js';
 
 test('Traditional instruments append after existing patches and recall their own rack', () => {
-  const rows = searchModularPresets('', 'Traditional');
+  const rows = searchModularPresets('', 'Traditional').filter(r => r.preset.source === 'Traditional');
   assert.equal(rows.length, 24);
   assert.equal(rows[0].index, 585);
   assert.equal(new Set(rows.map(({ preset }) => preset.subgenre)).size, 6);

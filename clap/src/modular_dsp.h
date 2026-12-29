@@ -289,7 +289,20 @@ inline Graph compile(Json &patch, Macros &macros) {
         const int index = audible[i];
         // Modules that ring on after their gate falls keep a released voice alive until quiet.
         const auto type = graph.nodes[index].type;
-        if (type == Type::adsr || type == Type::granular || type == Type::sampler || type == Type::mseg || type == Type::functionGen || type == Type::string || type == Type::physString || type == Type::physBowed || type == Type::physWind || type == Type::physBrass || type == Type::physPiano || type == Type::physMesh ||
+        if (type == Type::coupledStrings ||
+            type == Type::sympatheticBank ||
+            type == Type::loadedMembrane ||
+            type == Type::gongResonator ||
+            type == Type::rattle ||
+            type == Type::jawHarp ||
+            type == Type::wheelBow ||
+            type == Type::mouthCavity ||
+            type == Type::bodyResonator ||
+            type == Type::bambooResonator ||
+            type == Type::skinSnare ||
+            type == Type::breathControl ||
+            type == Type::bowArticulation ||
+            type == Type::adsr || type == Type::granular || type == Type::sampler || type == Type::mseg || type == Type::functionGen || type == Type::string || type == Type::physString || type == Type::physBowed || type == Type::physWind || type == Type::physBrass || type == Type::physPiano || type == Type::physMesh ||
             type == Type::modal || type == Type::bowed || type == Type::reedPipe || type == Type::drumKit)
             graph.envelopes[graph.envelope_count++] = index;
         if (type == Type::drumVoice || type == Type::mallet) graph.envelopes[graph.envelope_count++] = index;
@@ -1324,6 +1337,15 @@ struct Engine {
         return out;
     }
 
+    double acoustic_mode(Stage &st, int k, double freq, double loss, double drive) const {
+        const double angle = (2 * kPi) * std::min(0.475, freq / rate);
+        const double a = st.y1[k] + (freq < rate * 0.475 ? drive : 0);
+        const double b = st.y2[k];
+        st.y1[k] = loss * (a * std::cos(angle) - b * std::sin(angle));
+        st.y2[k] = loss * (b * std::cos(angle) + a * std::sin(angle));
+        return  st.y2[k];
+    }
+
     void sample_node(Voice &v, int i, const Macros &macros) {
         const auto &n = graph.nodes[i];
         auto p = n.knobs;
@@ -1886,6 +1908,363 @@ struct Engine {
               sum += bp * (1 - 0.25 * band);
             }
             sig[0] = x + (sum * k * 1.7 - x) * p[3];
+            break;
+        }
+        case Type::buzzBridge: {
+            // A one-sided compliant stop. Remove the static offset of asymmetric contact.
+            const double x = read(v, n, 0, 0);
+            const double depth = std::max(0.0, x - p[0] - st.ic1 * p[1]);
+            const double force = depth * (1 - 1 / (1 + depth * (3 + 90 * p[2])));
+            st.ic1 += (force - st.ic1) * (1 - std::exp(-(2 * kPi) * (4800 - 4300 * p[4]) / rate));
+            st.ic2 += (st.ic1 - st.ic2) * (1 - std::exp(-(2 * kPi) * 36 / rate));
+            sig[0] = x - p[3] * 1.72 * (st.ic1 - st.ic2);
+            break;
+        }
+        case Type::coupledStrings: {
+            const double hz = 440 * std::pow(2, (std::clamp(read(v, n, 1, 60), 0.0, 127.0) - 69) / 12);
+
+            // Orthogonal rotations transfer energy between two detuned modes without gain.
+            const double loss = std::exp(-6.91 / (rate * p[2]));
+            const double turn = (2 * kPi) * 9 * p[1] / rate;
+            const double x = read(v, n, 0, 0);
+            for (int k = 0; k < 2; ++k) {
+                const double angle = (2 * kPi) * std::min(0.46, hz * std::pow(2, k * p[0] / 1200) / rate);
+                const double a = st.y1[k] + (k == 0 ? x * 72 / rate : 0);
+                const double b = st.y2[k];
+                st.y1[k] = loss * (a * std::cos(angle) - b * std::sin(angle));
+                st.y2[k] = loss * (b * std::cos(angle) + a * std::sin(angle));
+            }
+            const double a = st.y1[0];
+            const double b = st.y2[0];
+            st.y1[0] = a * std::cos(turn) - st.y1[1] * std::sin(turn);
+            st.y2[0] = b * std::cos(turn) - st.y2[1] * std::sin(turn);
+            st.y1[1] = st.y1[1] * std::cos(turn) + a * std::sin(turn);
+            st.y2[1] = st.y2[1] * std::cos(turn) + b * std::sin(turn);
+            sig[0] = x + p[3] * std::tanh(st.y1[1]);
+            st.amp = std::max(std::abs(sig[0]), st.amp * 0.9995);
+            st.mode = st.amp > 0.00001 ? 1 : 0;
+            break;
+        }
+        case Type::sympatheticBank: {
+            const double hz = 440 * std::pow(2, (std::clamp(read(v, n, 1, 60), 0.0, 127.0) - 69) / 12);
+            const double x = read(v, n, 0, 0);
+            const double base = hz * std::pow(2, p[0] / 12);
+            const double decay = p[2];
+            const double stretch = p[1];
+            double sum = 0;
+            for (int k = 0; k < 6; ++k) {
+                const double freq = base * (k + 1) * (1 + stretch * 0.003 * k * k);
+                const double loss = std::exp(-6.91 * (1 + 0.19 * k) / (rate * decay));
+                const double drive = x * 42 / rate / (1 + k);
+                sum += acoustic_mode(st, k, freq, loss, drive);
+            }
+            sig[0] = x + p[3] * std::tanh(sum);
+            st.amp = std::max(std::abs(sig[0]), st.amp * 0.9995);
+            st.mode = st.amp > 0.00001 ? 1 : 0;
+            break;
+        }
+        case Type::airJet: {
+            const double hz = 440 * std::pow(2, (std::clamp(read(v, n, 0, 60), 0.0, 127.0) - 69) / 12);
+            const double breath = std::clamp(read(v, n, 1, 0), 0.0, 1.0) * p[0];
+            const double air = white(st) * p[1];
+
+            // Jet deflection saturates at the edge. Crossfade the two registers around the break.
+            const double angle = p[2] - 0.5;
+            const double step = std::min(0.225, hz * (1 + angle * 0.043 + 0.004 * (breath - 0.6)) / rate);
+            st.phase += step;
+            st.phase -= std::floor(st.phase);
+            const double upper = std::clamp(10 * (breath - p[3]) + 0.5, 0.0, 1.0);
+            const double jet = std::sin((2 * kPi) * st.phase) * (1 - upper) + std::sin(2 * (2 * kPi) * st.phase) * upper;
+            st.ic1 += (air - st.ic1) * (1 - std::exp(-(2 * kPi) * 3700 / rate));
+            const double edge = (jet + angle + st.ic1 * 0.53) * (0.42 + breath * 0.56);
+            const double flow = edge * (1 - 0.28 * edge * edge);
+            st.ic2 += (flow - st.ic2) * (1 - std::exp(-(2 * kPi) * 32 / rate));
+            sig[0] = breath * (flow - st.ic2 + 0.21 * (air - st.ic1)) * 0.47;
+            break;
+        }
+        case Type::doubleReed: {
+            const double hz = 440 * std::pow(2, (std::clamp(read(v, n, 0, 60), 0.0, 127.0) - 69) / 12);
+            const double breath = std::clamp(read(v, n, 1, 0), 0.0, 1.0) * p[0];
+            const double air = white(st) * p[1];
+
+            // Pressure closes the blades. Flow through the gap drives a damped bore.
+            const double angle = (2 * kPi) * std::min(0.43, hz / rate);
+            const double delta = breath - st.y2[0] + air * 0.11;
+            const double gap = std::clamp(0.24 + p[2] * 0.6 - delta * (1 - 0.66 * p[3]), 0.0, 1.0);
+            const double flow = gap * std::sqrt(std::abs(delta)) * (delta < 0 ? -1 : 1);
+            const double drive = (flow - st.prev) * breath;
+            st.prev = flow;
+            const double a = st.y1[0];
+            const double b = st.y2[0];
+            const double loss = std::exp(-32 / rate);
+            st.y1[0] = (a * std::cos(angle) - b * std::sin(angle)) * loss;
+            st.y2[0] = std::clamp((b * std::cos(angle) + a * std::sin(angle)) * loss + drive * 0.27, -1.0, 1.0);
+            st.phase += angle / (2 * kPi);
+            st.phase -= std::floor(st.phase);
+            const double reed = std::tanh((1 + 4 * p[3]) * (std::sin((2 * kPi) * st.phase) + gap - 0.25));
+            st.ic1 += (reed - st.ic1) * (1 - std::exp(-(2 * kPi) * 45 / rate));
+            sig[0] = breath * (0.31 * (reed - st.ic1) + 0.22 * st.y2[0] + air * 0.07);
+            break;
+        }
+        case Type::freeReedBank: {
+            const double hz = 440 * std::pow(2, (std::clamp(read(v, n, 0, 60), 0.0, 127.0) - 69) / 12);
+            const double breath = std::clamp(read(v, n, 1, 0), 0.0, 1.0) * p[0];
+            const double air = white(st) * p[1];
+
+            const double spread = p[2];
+            const double bite = p[3];
+            double sum = 0;
+            for (int k = 0; k < 3; ++k) {
+                const double inc = hz * std::pow(2, (k - 1) * spread / 1200) / rate;
+                st.y1[k] += inc;
+                st.y1[k] -= std::floor(st.y1[k]);
+                const double x = std::sin((2 * kPi) * st.y1[k]);
+                const double slot = x * (1 + bite * x) / (1 + 1.8 * bite * x * x);
+                if (inc < 0.45) sum += slot;
+            }
+            st.ic1 += (sum - st.ic1) * (1 - std::exp(-(2 * kPi) * 28 / rate));
+            sig[0] = breath * ((sum - st.ic1) * 0.21 + air * 0.13);
+            break;
+        }
+        case Type::loadedMembrane: {
+            const double hz = 440 * std::pow(2, (std::clamp(read(v, n, 0, 60), 0.0, 127.0) - 69) / 12);
+            const double gate = read(v, n, 1, 0) > 0 ? 1 : 0;
+            const double hit = gate && !st.gate ? read(v, n, 2, 1) : 0;
+            st.gate = gate > 0;
+
+            const double press = std::clamp(read(v, n, 3, 0), 0.0, 1.0);
+            const double decay = p[0];
+            const double strike = p[1];
+            const double load = p[2];
+            const double bend = std::pow(2, press * p[3] / 12);
+            double sum = 0;
+            for (int k = 0; k < 8; ++k) {
+                const double ratio = (1 + k * (0.59 + 0.41 * load) + k * k * 0.028 * (1 - load)) * bend;
+                const double freq = hz * ratio;
+                const double loss = std::exp(-6.91 * (1 + 0.24 * k + press * 2) / (rate * decay));
+                const double drive = hit * std::sin(kPi * (0.5 + k * strike)) / (1 + 0.55 * k);
+                sum += acoustic_mode(st, k, freq, loss, drive);
+            }
+            sig[0] = sum * 0.26;
+            st.amp = std::max(std::abs(sig[0]), st.amp * 0.9995);
+            st.mode = st.amp > 0.00001 ? 1 : 0;
+            break;
+        }
+        case Type::gongResonator: {
+            const double hz = 440 * std::pow(2, (std::clamp(read(v, n, 0, 60), 0.0, 127.0) - 69) / 12);
+            const double gate = read(v, n, 1, 0) > 0 ? 1 : 0;
+            const double hit = gate && !st.gate ? read(v, n, 2, 1) : 0;
+            st.gate = gate > 0;
+
+            const double press = std::clamp(read(v, n, 3, 0), 0.0, 1.0);
+            const double decay = p[0];
+            const double strike = p[1];
+            st.env = std::max(hit, st.env * std::exp(-8 / rate));
+            const double stretch = p[2];
+            const double bloom = st.env * p[3];
+            double sum = 0;
+            for (int k = 0; k < 8; ++k) {
+                const double ratio = (1 + k * (0.38 + stretch) + 0.107 * k * k) * (1 + bloom * (k + 1) * 0.023);
+                const double freq = hz * ratio;
+                const double loss = std::exp(-6.91 * (1 + 0.24 * k + press * 2) / (rate * decay));
+                const double drive = hit * std::sin(kPi * (0.5 + k * strike)) / (1 + 0.55 * k);
+                sum += acoustic_mode(st, k, freq, loss, drive);
+            }
+            sig[0] = sum * 0.23;
+            st.amp = std::max(std::abs(sig[0]), st.amp * 0.9995);
+            st.mode = st.amp > 0.00001 ? 1 : 0;
+            break;
+        }
+        case Type::rattle: {
+            const double gate = read(v, n, 0, 0) > 0 ? 1 : 0;
+            if (gate && !st.gate) st.env = read(v, n, 1, 1);
+            st.gate = gate > 0;
+            st.env *= std::exp(-5 / (rate * p[1]));
+            const double collision = white(st) * 0.5 + 0.5;
+            if (collision < (90 + 2500 * p[0]) * st.env / rate) st.amp = st.env;
+            st.amp *= std::exp(-1230 / rate);
+            const double x = white(st) * st.amp;
+            st.ic1 += (x - st.ic1) * (1 - std::exp(-(2 * kPi) * (600 + 5800 * p[2]) / rate));
+            sig[0] = (x - st.ic1) * 0.89;
+            st.mode = st.env + st.amp > 0.00001 ? 1 : 0;
+            break;
+        }
+        case Type::jawHarp: {
+            const double hz = 440 * std::pow(2, (std::clamp(read(v, n, 0, 60), 0.0, 127.0) - 69) / 12);
+            const double gate = read(v, n, 1, 0) > 0 ? 1 : 0;
+            const double hit = gate && !st.gate ? read(v, n, 2, 1) : 0;
+            st.gate = gate > 0;
+
+            st.env = std::max(hit, st.env * std::exp(-6.91 / (rate * p[0])));
+            st.phase += std::min(0.22, hz / rate);
+            st.phase -= std::floor(st.phase);
+            const double x = std::sin((2 * kPi) * st.phase);
+            sig[0] = st.env * 0.34 * std::tanh((1 + 6 * p[1]) * x) * (1 + 0.45 * std::sin(2 * (2 * kPi) * st.phase));
+            st.amp = std::max(std::abs(sig[0]), st.amp * 0.9995);
+            st.mode = st.amp > 0.00001 ? 1 : 0;
+            break;
+        }
+        case Type::wheelBow: {
+            const double hz = 440 * std::pow(2, (std::clamp(read(v, n, 0, 60), 0.0, 127.0) - 69) / 12);
+
+            const double gate = read(v, n, 1, 0);
+            st.env += (gate - st.env) * (1 - std::exp(-(gate > 0 ? 65 : 31) / rate));
+            st.phase += p[0] / rate;
+            st.phase -= std::floor(st.phase);
+            const double wobble = p[2] * std::sin((2 * kPi) * st.phase);
+            st.p0 += std::min(0.45, hz * (1 + 0.008 * wobble) / rate);
+            st.p0 -= std::floor(st.p0);
+            const double slip = (st.p0 - 0.5) * 2;
+            st.ic1 += (std::tanh(slip * (1 + 3 * p[1])) - st.ic1) * (1 - std::exp(-(2 * kPi) * 2900 / rate));
+            sig[0] = st.env * (0.32 + wobble * 0.08) * (st.ic1 + white(st) * 0.025 * p[1]);
+            st.amp = std::max(std::abs(sig[0]), st.amp * 0.9995);
+            st.mode = st.amp > 0.00001 ? 1 : 0;
+            break;
+        }
+        case Type::dronePipe: {
+            const double hz = 440 * std::pow(2, (p[0] - 69) / 12);
+            st.ic1 += (white(st) - st.ic1) * (1 - std::exp(-14 / rate));
+            st.phase += hz * (1 + st.ic1 * p[2] * 0.09) / rate;
+            st.phase -= 2 * std::floor(st.phase / 2);
+            const double x = std::sin((2 * kPi) * st.phase) + p[1] * std::sin(1.5 * (2 * kPi) * st.phase);
+            sig[0] = read(v, n, 0, 0) * std::tanh(1.7 * x) * 0.28;
+            break;
+        }
+        case Type::mouthCavity: {
+            const double x = read(v, n, 0, 0);
+            const double size = p[0];
+            const double decay = p[1];
+            double sum = 0;
+            for (int k = 0; k < 4; ++k) {
+                const double freq = (310 + 1190 * size) * (1 + k * (2.9 - size * 1.7));
+                const double loss = std::exp(-6.91 * (1 + k * 0.28) / (rate * decay));
+                const double drive = x * 920 / rate / (1 + k);
+                sum += acoustic_mode(st, k, freq, loss, drive);
+            }
+            sig[0] = x + p[2] * (std::tanh(sum) - 0.65 * x);
+            st.amp = std::max(std::abs(sig[0]), st.amp * 0.9995);
+            st.mode = st.amp > 0.00001 ? 1 : 0;
+            break;
+        }
+        case Type::bodyResonator: {
+            const double x = read(v, n, 0, 0);
+            const double size = p[0];
+            const double decay = p[1];
+            double sum = 0;
+            for (int k = 0; k < 4; ++k) {
+                const double freq = (340 - 235 * size) * (1 + k * 0.61 + k * k * 0.26);
+                const double loss = std::exp(-6.91 * (1 + k * 0.28) / (rate * decay));
+                const double drive = x * 920 / rate / (1 + k);
+                sum += acoustic_mode(st, k, freq, loss, drive);
+            }
+            sig[0] = x + p[2] * (std::tanh(sum) - 0.65 * x);
+            st.amp = std::max(std::abs(sig[0]), st.amp * 0.9995);
+            st.mode = st.amp > 0.00001 ? 1 : 0;
+            break;
+        }
+        case Type::bambooResonator: {
+            const double hz = 440 * std::pow(2, (std::clamp(read(v, n, 1, 60), 0.0, 127.0) - 69) / 12);
+
+            const double x = read(v, n, 0, 0);
+            const double size = p[0];
+            const double decay = p[1];
+            double sum = 0;
+            for (int k = 0; k < 4; ++k) {
+                const double freq = hz * (1 + k * (1 + size));
+                const double loss = std::exp(-6.91 * (1 + k * 0.28) / (rate * decay));
+                const double drive = x * 920 / rate / (1 + k);
+                sum += acoustic_mode(st, k, freq, loss, drive);
+            }
+            sig[0] = x + p[2] * (std::tanh(sum) - 0.65 * x);
+            st.amp = std::max(std::abs(sig[0]), st.amp * 0.9995);
+            st.mode = st.amp > 0.00001 ? 1 : 0;
+            break;
+        }
+        case Type::skinSnare: {
+            const double x = read(v, n, 0, 0);
+            st.env = std::max(std::abs(x), st.env * std::exp(-(20 + 96 * p[2]) / rate));
+            const double noise = white(st) * st.env;
+            st.ic1 += (noise - st.ic1) * (1 - std::exp(-(2 * kPi) * (500 + 5400 * p[0]) / rate));
+            sig[0] = x + (noise - st.ic1) * p[1];
+            st.amp = std::max(std::abs(sig[0]), st.amp * 0.9995);
+            st.mode = st.amp > 0.00001 ? 1 : 0;
+            break;
+        }
+        case Type::tremoloPicker: {
+            const double gate = read(v, n, 0, 0);
+            if (gate <= 0) st.phase = 0;
+            sig[0] = st.phase < p[1] ? gate : 0;
+            st.phase += p[0] / rate;
+            st.phase -= std::floor(st.phase);
+            break;
+        }
+        case Type::strummer: {
+            const double gate = read(v, n, 0, 0);
+            const double count = p[1];
+            const double note = std::floor(read(v, n, 1, 60) + 0.5);
+            const double lane = std::floor((note - 12 * std::floor(note / 12)) * count / 12);
+            const double delay = (p[2] > 0 ? count - lane - 1 : lane) * p[0];
+            st.phase = gate > 0 ? st.phase + 1000 / rate : 0;
+            sig[0] = st.phase >= delay ? gate : 0;
+            break;
+        }
+        case Type::ornament: {
+            const double gate = read(v, n, 1, 0);
+            st.phase = gate > 0 ? st.phase + 1000 / rate : 0;
+            sig[0] = read(v, n, 0, 60) + (gate > 0 && st.phase < p[1] ? p[0] : 0);
+            break;
+        }
+        case Type::expressiveSlide: {
+            const double gate = read(v, n, 1, 0);
+            st.phase = gate > 0 ? std::min(1.0, st.phase + 1000 / (rate * p[1])) : 0;
+            sig[0] = read(v, n, 0, 60) + (gate > 0 ? p[0] * std::pow(1 - st.phase, 0.4 + 3 * p[2]) : 0);
+            break;
+        }
+        case Type::breathControl: {
+            const double gate = read(v, n, 0, 0);
+            const double ms = gate > 0 ? p[0] : p[1];
+            st.env += (gate - st.env) * (1 - std::exp(-5000 / (rate * ms)));
+            st.phase += 5.2 / rate;
+            st.phase -= std::floor(st.phase);
+            sig[0] = st.env * (0.86 + read(v, n, 1, 0) * 0.14 + std::sin((2 * kPi) * st.phase) * p[2] * 0.12);
+            st.mode = st.env > 0.00001 ? 1 : 0;
+            break;
+        }
+        case Type::bowArticulation: {
+            const double gate = read(v, n, 0, 0);
+            st.phase += p[0] / rate;
+            st.phase -= std::floor(st.phase);
+            const double reversal = std::pow(std::abs(std::cos(kPi * st.phase)), 16);
+            st.env += (gate - st.env) * (1 - std::exp(-95 / rate));
+            sig[0] = st.env * (1 - reversal * p[1]) * (0.78 + 0.22 * read(v, n, 1, 0) + white(st) * p[2] * 0.15);
+            st.mode = st.env > 0.00001 ? 1 : 0;
+            break;
+        }
+        case Type::handMute: {
+            const double target = read(v, n, 1, 0) > 0 ? 1 - read(v, n, 2, 0) * p[0] : 1 - p[0];
+            if (!st.ready) { st.env = target; st.ready = true; }
+            st.env += (target - st.env) * (1 - std::exp(-5000 / (p[1] * rate)));
+            const double x = read(v, n, 0, 0);
+            st.ic1 += (x - st.ic1) * (1 - std::exp(-(2 * kPi) * (360 + 9400 * st.env * st.env) / rate));
+            sig[0] = st.env * st.ic1;
+            break;
+        }
+        case Type::microtuning: {
+            const double pitch = read(v, n, 0, 60);
+            const double key = std::floor(pitch + 0.5);
+            const double tone = key - 12 * std::floor(key / 12);
+            const double cents = tone == 0 ? p[0] :
+                tone == 1 ? p[1] :
+                tone == 2 ? p[2] :
+                tone == 3 ? p[3] :
+                tone == 4 ? p[4] :
+                tone == 5 ? p[5] :
+                tone == 6 ? p[6] :
+                tone == 7 ? p[7] :
+                tone == 8 ? p[8] :
+                tone == 9 ? p[9] :
+                tone == 10 ? p[10] : p[11];
+            sig[0] = pitch + cents / 100;
             break;
         }
         case Type::bitCrusher: {
