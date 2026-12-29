@@ -527,6 +527,15 @@ PATCHES[PATCH_FX] = {
 };
 TRANSPORT[PATCH_FX] = [{ at: 0, bpm: 160, playing: false, beat: 0 }, { at: 12000, bpm: 100, playing: true, beat: 4 }];
 
+PATCHES['Motion Volume Shaper'] = voice([
+  { id: 'carrier', type: 'vco' },
+  { id: 'unit', type: 'volumeShaper', params: {"beats":0.25} },
+], [
+  { from: 'note', port: 'pitch', to: 'carrier', input: 'pitch' },
+  { from: 'carrier', port: 'out', to: 'unit', input: 'audio' },
+  { from: 'unit', port: 'out', to: 'out', input: 'audio' },
+]);
+
 PATCHES['Beat ramp'] = voice([
   { id: 'shape', type: 'functionGen', params: { sync: 1, rise: 0.25, fall: 0.5 } },
 ], [
