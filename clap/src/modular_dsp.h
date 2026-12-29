@@ -1807,6 +1807,16 @@ struct Engine {
             sig[0] = x + (st.value - x) * p[2];
             break;
         }
+        case Type::compressor: {
+            const double x = read(v, n, 0);
+            const double detector = std::abs(read(v, n, 1, x));
+            const double ms = detector > st.env ? p[2] : p[3];
+            st.env += (detector - st.env) * (1 - std::exp(-1000 / (ms * rate)));
+            const double over = std::max(0.0, 20 * std::log10(std::max(1e-9, st.env)) - p[0]);
+            const double db = p[4] - over * (1 - 1 / p[1]);
+            sig[0] = x * std::pow(10.0, db / 20);
+            break;
+        }
         case Type::ring: sig[0] = read(v, n, 0) * read(v, n, 1, 1) * p[0]; break;
         case Type::wavefolder: {
             const double input = read(v, n, 0);

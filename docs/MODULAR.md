@@ -40,6 +40,10 @@ Sweep Vowel from 0 to 4 through A, E, I, O and U. Shift transposes the three ban
 
 Bits sets signed sample resolution and Hold repeats each quantized sample for a number of frames. Mix blends the original back in. Aliasing is intentional.
 
+### Compressor
+
+Per-voice peak compressor with threshold and makeup in dB, attack and release in milliseconds. Connect Key to another signal in the same voice for sidechain ducking. Leave Key open for self-detection.
+
 ### Signal conventions
 
 Type an exact value next to a numeric slider or macro. Press Enter or leave the field to apply it, or press Escape to cancel. Values stay within the control's range. A parameter driven by a cable can be edited again after unplugging it.
