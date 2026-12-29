@@ -27,7 +27,9 @@ const banks = [
     ['Biwa', '琵琶 びわ lute', 'Accent short, buzzing downstrokes', pluck(4, 1150, 180, .067, .89, .46, .78, .34, .38)],
     ['Sanshin', '三線 さんしん 沖縄 Okinawa', 'Alternate crisp single notes with rests', pluck(5, 920, 145, .145, .74, .57, .56, .23, .06)],
     ['Hichiriki', '篳篥 ひちりき 雅楽 gagaku reed', 'Bend into sustained nasal tones', wind(-9, 3, 47, .72, .09, .55, 15, 4.6)],
-    ['Sho', '笙 しょう 雅楽 gagaku mouth organ', 'Hold overlapping clusters', wind(-8, 4, 135, .41, .024, .42, 0, 5, 3)],
+    ['Sho', '笙 しょう 雅楽 合竹 aitake gagaku mouth organ', 'Overlap high notes and use pressure to brighten the pipes',
+      { ...wind(-11.5, 4, 210, .48, .052, .2, 0, 5), phys_release_ms: 480, phys_room_mix: .2,
+        phys_room_decay_ms: 1750, phys_stereo_width: .29, phys_velocity_amount: .58 }],
   ]],
   ['South Asia', '南アジア インド India', [
     ['Sarod', 'サロード lute', 'Use slides between bright plucks', pluck(2, 3200, 710, .085, .86, .23, .42, .18, .09)],
@@ -67,6 +69,19 @@ const air = new Map([
 ]);
 const courses = new Map([['Charango', 7], ['Bouzouki', -5], ['Qanun', 3]]);
 
+const colors = new Map([
+  ['Biwa', ['buzzBridge', { gap: .026, buzz: .44, damping: .2 }]],
+  ['Veena', ['buzzBridge', { gap: .042, buzz: .38, curvature: .6 }]],
+  ['Sarod', ['sympatheticBank', { interval: 0, mix: .24, decay: 1.65 }]],
+  ['Nyckelharpa', ['sympatheticBank', { interval: 7, mix: .18, decay: 1.1 }]],
+  ['Charango', ['coupledStrings', { coupling: .64, mix: .21, decay: .63 }]],
+  ['Qanun', ['coupledStrings', { coupling: .24, mix: .23, decay: 1.76 }]],
+  ['Oud', ['bodyResonator', { size: .8, mix: .2 }]],
+  ['Kora', ['bodyResonator', { size: .56, mix: .17 }]],
+  ['Hichiriki', ['mouthCavity', { size: .7, mix: .14 }]],
+  ['Ney', ['mouthCavity', { size: .32, mix: .17 }]],
+]);
+
 function voice(name, params) {
   const patch = modularFromPhysical({ phys_room_mix: 0.12, ...params });
   const { nodes, cables } = patch;
@@ -79,6 +94,29 @@ function voice(name, params) {
     link(input.from, 'blend', 'a');
     link(layer, 'blend', 'b');
     input.from = 'blend';
+  }
+  if (name === 'Sho') {
+    // Boost the second and fourth partials of each reed. Both passbands follow
+    // MIDI pitch (including bends), with cutoffs specified at middle C.
+    const input = cables.find(c => c.to === 'dynamics' && c.input === 'audio');
+    add('pipes', 'mix4', { a: .66, b: .16, c: .26, d: 0 }, 3);
+    link(input.from, 'pipes', 'a');
+    input.from = 'pipes';
+    for (const [id, cutoff, port] of [['second', 523, 'b'], ['fourth', 1047, 'c']]) {
+      add(id, 'vcf', { mode: 2, cutoff, keytrack: 1, resonance: .88 }, 2);
+      link('wind', id, 'audio');
+      link('note', id, 'pitch', 'pitch');
+      link(id, 'pipes', port);
+    }
+    // The fourth partial blooms after the reed speaks. Both wheel and
+    // aftertouch can swell a held chord without changing its pitch.
+    const breath = nodes.find(n => n.id === 'breath');
+    Object.assign(breath.params, { decay: .92, sustain: .96, release: .32, curve: 0 });
+    add('bloom', 'mix4', { a: .27, b: .13, c: .1, d: 0 }, 1);
+    link('breath', 'bloom', 'a');
+    link('note', 'bloom', 'b', 'pressure');
+    link('note', 'bloom', 'c', 'mod');
+    link('bloom', 'pipes', 'param:c');
   }
   if (air.has(name)) {
     const [cutoff, level] = air.get(name);
@@ -99,6 +137,17 @@ function voice(name, params) {
     link('note', 'course', 'gate', 'gate');
     link('note', 'course', 'velocity', 'velocity');
     blend('course', .88, .61);
+  }
+  // Preserve the dry instrument and its MIDI routing. Put the bridge or
+  // resonator before velocity and the room send, including both courses.
+  const color = colors.get(name);
+  if (color) {
+    const [type, settings] = color;
+    const input = cables.find(c => c.to === 'dynamics' && c.input === 'audio');
+    add('color', type, settings, 4);
+    link(input.from, 'color', 'audio');
+    if (type === 'sympatheticBank' || type === 'coupledStrings') link('note', 'color', 'pitch', 'pitch');
+    input.from = 'color';
   }
   return patch;
 }

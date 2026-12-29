@@ -5,6 +5,7 @@ import { BRASS_MIN_DRIVE, BRASS_MULTS, BRASS_NOTE0, BRASS_SHARP, MATERIALS } fro
 import { HAT_RATIOS } from './drums.js';
 import { WT_BANK_NAMES, wt_build, wt_sample } from './wavetable.js';
 import { MOTION_PRESETS } from '../presets/modular-motion.js';
+import { ACOUSTIC_PRESETS } from '../presets/modular-acoustic.js';
 import { TRADITIONAL_PRESETS } from '../presets/modular-traditional.js';
 import { TRANSITION_FX } from '../presets/modular-fx.js';
 import { ENSEMBLE_HITS } from '../presets/modular-hits.js';
@@ -565,6 +566,164 @@ export const MODULAR_TYPES = Object.freeze({
     inputs: ['left', 'right'], outputs: [], params: {
       level: { min: 0, max: 2, default: 1, step: 0.01, fixed: true },
     } },
+  buzzBridge: { label: 'Buzz Bridge', category: 'Physical', keywords: 'sawari jawari biwa sitar contact string さわり',
+    inputs: ['audio'], outputs: ['out'], params: {
+      gap: { min: 0, max: 1, default: 0.04, step: 0.001 },
+      curvature: { min: 0, max: 1, default: 0.4, step: 0.001 },
+      hardness: { min: 0, max: 1, default: 0.65, step: 0.001 },
+      buzz: { min: 0, max: 1, default: 0.5, step: 0.001 },
+      damping: { min: 0, max: 1, default: 0.3, step: 0.001 },
+    } },
+  coupledStrings: { label: 'Coupled Strings', category: 'Physical', keywords: 'paired courses strings bridge exchange lute zither',
+    inputs: ['audio', 'pitch'], outputs: ['out'], params: {
+      cents: { min: -35, max: 35, default: 6, step: 0.01 },
+      coupling: { min: 0, max: 1, default: 0.35, step: 0.001 },
+      decay: { min: 0.05, max: 8, default: 1.4, step: 0.01 },
+      mix: { min: 0, max: 1, default: 0.4, step: 0.001 },
+    } },
+  sympatheticBank: { label: 'Sympathetic Resonator', category: 'Physical', keywords: 'tarab drone sympathetic strings resonance',
+    inputs: ['audio', 'pitch'], outputs: ['out'], params: {
+      interval: { min: -12, max: 24, default: 7, step: 0.01 },
+      stretch: { min: 0, max: 1, default: 0.02, step: 0.001 },
+      decay: { min: 0.1, max: 8, default: 2, step: 0.01 },
+      mix: { min: 0, max: 1, default: 0.35, step: 0.001 },
+    } },
+  airJet: { label: 'Air Jet', category: 'Physical', keywords: 'flute bamboo ney breath overblow shakuhachi 尺八',
+    inputs: ['pitch', 'breath'], outputs: ['out'], params: {
+      pressure: { min: 0, max: 1, default: 0.74, step: 0.001 },
+      noise: { min: 0, max: 1, default: 0.26, step: 0.001 },
+      angle: { min: 0, max: 1, default: 0.5, step: 0.001 },
+      overblow: { min: 0.35, max: 1, default: 0.8, step: 0.01 },
+    } },
+  doubleReed: { label: 'Double Reed', category: 'Physical', keywords: 'oboe shawm hichiriki duduk suona cane pressure',
+    inputs: ['pitch', 'breath'], outputs: ['out'], params: {
+      pressure: { min: 0, max: 1, default: 0.7, step: 0.001 },
+      noise: { min: 0, max: 1, default: 0.06, step: 0.001 },
+      opening: { min: 0, max: 1, default: 0.47, step: 0.001 },
+      stiffness: { min: 0, max: 1, default: 0.54, step: 0.001 },
+    } },
+  freeReedBank: { label: 'Free Reed Bank', category: 'Physical', keywords: 'sho khaen harmonica accordion mouth organ reeds',
+    inputs: ['pitch', 'breath'], outputs: ['out'], params: {
+      pressure: { min: 0, max: 1, default: 0.63, step: 0.001 },
+      noise: { min: 0, max: 1, default: 0.04, step: 0.001 },
+      spread: { min: 0, max: 30, default: 5, step: 0.01 },
+      bite: { min: 0, max: 1, default: 0.43, step: 0.001 },
+    } },
+  loadedMembrane: { label: 'Loaded Membrane', category: 'Physical', keywords: 'tabla mridangam weighted drum pitch bend',
+    inputs: ['pitch', 'gate', 'velocity', 'pressure'], outputs: ['out'], params: {
+      decay: { min: 0.06, max: 5, default: 0.85, step: 0.01 },
+      strike: { min: 0, max: 1, default: 0.22, step: 0.001 },
+      loading: { min: 0, max: 1, default: 0.8, step: 0.001 },
+      bend: { min: 0, max: 12, default: 4, step: 0.01 },
+    } },
+  gongResonator: { label: 'Gong Resonator', category: 'Physical', keywords: 'bronze inharmonic gong gamelan tam tam',
+    inputs: ['pitch', 'gate', 'velocity', 'pressure'], outputs: ['out'], params: {
+      decay: { min: 0.1, max: 12, default: 3, step: 0.01 },
+      strike: { min: 0, max: 1, default: 0.15, step: 0.001 },
+      spread: { min: 0, max: 1, default: 0.6, step: 0.001 },
+      bloom: { min: 0, max: 1, default: 0.37, step: 0.001 },
+    } },
+  rattle: { label: 'Rattle / Seed', category: 'Physical', keywords: 'shaker cabasa maracas beads percussion',
+    inputs: ['gate', 'velocity'], outputs: ['out'], params: {
+      density: { min: 0, max: 1, default: 0.58, step: 0.001 },
+      decay: { min: 0.02, max: 2, default: 0.19, step: 0.01 },
+      tone: { min: 0, max: 1, default: 0.72, step: 0.001 },
+    } },
+  jawHarp: { label: 'Jaw Harp', category: 'Physical', keywords: 'mukkuri khomus mouth tongue lamella',
+    inputs: ['pitch', 'gate', 'velocity'], outputs: ['out'], params: {
+      decay: { min: 0.05, max: 6, default: 1.3, step: 0.01 },
+      buzz: { min: 0, max: 1, default: 0.62, step: 0.001 },
+    } },
+  wheelBow: { label: 'Wheel Bow', category: 'Physical', keywords: 'hurdy gurdy rotating wheel friction rosined strings',
+    inputs: ['pitch', 'gate'], outputs: ['out'], params: {
+      speed: { min: 0.2, max: 9, default: 2, step: 0.01 },
+      pressure: { min: 0, max: 1, default: 0.55, step: 0.001 },
+      uneven: { min: 0, max: 1, default: 0.35, step: 0.001 },
+    } },
+  dronePipe: { label: 'Drone Pipe', category: 'Physical', keywords: 'bagpipe sustained bourdon bag pressure',
+    inputs: ['breath'], outputs: ['out'], params: {
+      root: { min: 24, max: 84, default: 45, step: 1 },
+      fifth: { min: 0, max: 1, default: 0.38, step: 0.001 },
+      drift: { min: 0, max: 1, default: 0.18, step: 0.001 },
+    } },
+  mouthCavity: { label: 'Mouth Cavity', category: 'Physical', keywords: 'mouth throat formant jaw harp didgeridoo',
+    inputs: ['audio'], outputs: ['out'], params: {
+      size: { min: 0, max: 1, default: 0.52, step: 0.001 },
+      decay: { min: 0.01, max: 0.6, default: 0.08, step: 0.001 },
+      mix: { min: 0, max: 1, default: 0.45, step: 0.001 },
+    } },
+  bodyResonator: { label: 'Body Resonator', category: 'Physical', keywords: 'wood skin gourd soundbox resonance',
+    inputs: ['audio'], outputs: ['out'], params: {
+      size: { min: 0, max: 1, default: 0.52, step: 0.001 },
+      decay: { min: 0.01, max: 0.6, default: 0.08, step: 0.001 },
+      mix: { min: 0, max: 1, default: 0.45, step: 0.001 },
+    } },
+  bambooResonator: { label: 'Bamboo Resonator', category: 'Physical', keywords: 'pipe tube bamboo angklung',
+    inputs: ['audio', 'pitch'], outputs: ['out'], params: {
+      size: { min: 0, max: 1, default: 0.52, step: 0.001 },
+      decay: { min: 0.01, max: 0.6, default: 0.08, step: 0.001 },
+      mix: { min: 0, max: 1, default: 0.45, step: 0.001 },
+    } },
+  skinSnare: { label: 'Skin & Snare', category: 'Physical', keywords: 'frame drum snare strings skin daf',
+    inputs: ['audio'], outputs: ['out'], params: {
+      tension: { min: 0, max: 1, default: 0.55, step: 0.001 },
+      rattle: { min: 0, max: 1, default: 0.5, step: 0.001 },
+      damping: { min: 0, max: 1, default: 0.5, step: 0.001 },
+    } },
+  tremoloPicker: { label: 'Tremolo Picker', category: 'Modulation', keywords: 'pluck mandolin roll repeated gate',
+    inputs: ['gate'], outputs: ['out'], params: {
+      speed: { min: 1, max: 24, default: 9, step: 0.01 },
+      width: { min: 0, max: 1, default: 0.42, step: 0.001 },
+    } },
+  strummer: { label: 'Strummer', category: 'Modulation', keywords: 'chord pick rake gate delay',
+    inputs: ['gate', 'pitch'], outputs: ['out'], params: {
+      spacing: { min: 0, max: 45, default: 8, step: 0.01 },
+      strings: { min: 2, max: 12, default: 6, step: 1 },
+      reverse: { min: 0, max: 1, default: 0, step: 1 },
+    } },
+  ornament: { label: 'Ornament', category: 'Modulation', keywords: 'grace note mordent pitch',
+    inputs: ['pitch', 'gate'], outputs: ['out'], params: {
+      interval: { min: -12, max: 12, default: 2, step: 0.01 },
+      time: { min: 5, max: 400, default: 65, step: 0.01 },
+    } },
+  expressiveSlide: { label: 'Expressive Slide', category: 'Modulation', keywords: 'glide scoop portamento pitch',
+    inputs: ['pitch', 'gate'], outputs: ['out'], params: {
+      depth: { min: -12, max: 12, default: -2, step: 0.01 },
+      time: { min: 5, max: 1200, default: 155, step: 0.01 },
+      curve: { min: 0, max: 1, default: 0.5, step: 0.001 },
+    } },
+  breathControl: { label: 'Breath Controller', category: 'Modulation', keywords: 'wind swell turbulence pressure',
+    inputs: ['gate', 'pressure'], outputs: ['out'], params: {
+      attack: { min: 2, max: 700, default: 90, step: 0.01 },
+      release: { min: 5, max: 600, default: 95, step: 0.01 },
+      flutter: { min: 0, max: 1, default: 0.3, step: 0.001 },
+    } },
+  bowArticulation: { label: 'Bow Articulation', category: 'Modulation', keywords: 'bow friction reversal rosin speed',
+    inputs: ['gate', 'pressure'], outputs: ['out'], params: {
+      speed: { min: 0.2, max: 12, default: 2, step: 0.01 },
+      depth: { min: 0, max: 1, default: 0.65, step: 0.001 },
+      grit: { min: 0, max: 1, default: 0.16, step: 0.001 },
+    } },
+  handMute: { label: 'Hand Muting', category: 'Physical', keywords: 'palm stop damp hand drum mute',
+    inputs: ['audio', 'gate', 'pressure'], outputs: ['out'], params: {
+      amount: { min: 0, max: 1, default: 0.8, step: 0.001 },
+      time: { min: 3, max: 900, default: 85, step: 0.01 },
+    } },
+  microtuning: { label: 'Microtuning', category: 'Modulation', keywords: 'scale cents tuning intonation octave map',
+    inputs: ['pitch'], outputs: ['out'], params: {
+      note0: { min: -100, max: 100, default: 0, step: 0.01 },
+      note1: { min: -100, max: 100, default: 0, step: 0.01 },
+      note2: { min: -100, max: 100, default: 0, step: 0.01 },
+      note3: { min: -100, max: 100, default: 0, step: 0.01 },
+      note4: { min: -100, max: 100, default: 0, step: 0.01 },
+      note5: { min: -100, max: 100, default: 0, step: 0.01 },
+      note6: { min: -100, max: 100, default: 0, step: 0.01 },
+      note7: { min: -100, max: 100, default: 0, step: 0.01 },
+      note8: { min: -100, max: 100, default: 0, step: 0.01 },
+      note9: { min: -100, max: 100, default: 0, step: 0.01 },
+      note10: { min: -100, max: 100, default: 0, step: 0.01 },
+      note11: { min: -100, max: 100, default: 0, step: 0.01 },
+    } },
 });
 
 // Patch effects share preallocated buffers: one slot per Echo, Chorus or Reverb.
@@ -677,7 +836,9 @@ const FX_TYPES = new Set(['echo', 'chorus', 'reverb', 'guitarAmp', 'soundboard',
 
 const LINE_TYPES = new Set(['string', 'physString', 'physMesh', 'synthNoise', 'comb', 'reedPipe']);
 // Modules that ring on after their gate falls; a released voice lives until they are quiet.
-const RINGING_TYPES = new Set(['drumKit', 'adsr', 'granular', 'sampler', 'mseg', 'functionGen', 'string', 'physString', 'physBowed', 'physWind', 'physBrass', 'physPiano', 'physMesh', 'modal', 'bowed', 'reedPipe', 'mallet']);
+const RINGING_TYPES = new Set([
+  'coupledStrings', 'sympatheticBank', 'loadedMembrane', 'gongResonator', 'rattle', 'jawHarp', 'wheelBow', 'mouthCavity', 'bodyResonator', 'bambooResonator', 'skinSnare', 'breathControl', 'bowArticulation',
+  'drumKit', 'adsr', 'granular', 'sampler', 'mseg', 'functionGen', 'string', 'physString', 'physBowed', 'physWind', 'physBrass', 'physPiano', 'physMesh', 'modal', 'bowed', 'reedPipe', 'mallet']);
 const QUANTIZER_SCALES = [0xfff, 0xab5, 0x5ad, 0x295, 0x4a9];
 
 const searchWords = text => text.normalize('NFKC').toLowerCase().split(/[^\p{L}\p{M}\p{N}&]+/u).filter(Boolean);
@@ -1085,7 +1246,7 @@ FACTORY_PATCHES.push(
       { material: 3, decay: 2.6, release: 0.85, brightness: 0.7, level: 0.36 }, 1.004) },
 );
 
-FACTORY_PATCHES.push(...ENSEMBLE_HITS, ...TRANSITION_FX, ...MOTION_PRESETS, ...TRADITIONAL_PRESETS);
+FACTORY_PATCHES.push(...ENSEMBLE_HITS, ...TRANSITION_FX, ...MOTION_PRESETS, ...TRADITIONAL_PRESETS, ...ACOUSTIC_PRESETS);
 
 const MANUAL_CATEGORIES = {
   Basic: ['Subtractive', 'Macro Morph'],
@@ -2869,6 +3030,16 @@ function sampleDrum(s, v, n, st) {
 // Position within the current pulse, from the host's beat count times pulses per beat.
 const hostPhase = pulses => pulses - Math.floor(pulses);
 
+// Rotate a damped mode without injecting energy on pitch or pressure changes.
+function acousticMode(st, k, freq, loss, drive, rate) {
+  const angle = TAU * Math.min(0.475, freq / rate);
+  const a = st.y1[k] + (freq < rate * 0.475 ? drive : 0);
+  const b = st.y2[k];
+  st.y1[k] = loss * (a * Math.cos(angle) - b * Math.sin(angle));
+  st.y2[k] = loss * (b * Math.cos(angle) + a * Math.sin(angle));
+  return  st.y2[k];
+}
+
 function sampleNode(s, v, i) {
   const n = s.graph.nodes[i], st = v.stages[i], sig = v.signals[i];
   switch (n.type) {
@@ -3426,6 +3597,367 @@ function sampleNode(s, v, i) {
         sum += bp * (1 - 0.25 * band);
       }
       sig.out = x + (sum * k * 1.7 - x) * parameter(v, n, 'mix');
+      break;
+    }
+    case 'buzzBridge': {
+      // A one-sided compliant stop. Remove the static offset of asymmetric contact.
+      const x = read(v, n, 'audio', 0);
+      const depth = Math.max(0.0, x - parameter(v, n, 'gap') - st.ic1 * parameter(v, n, 'curvature'));
+      const force = depth * (1 - 1 / (1 + depth * (3 + 90 * parameter(v, n, 'hardness'))));
+      st.ic1 += (force - st.ic1) * (1 - Math.exp(-TAU * (4800 - 4300 * parameter(v, n, 'damping')) / s.sampleRate));
+      st.ic2 += (st.ic1 - st.ic2) * (1 - Math.exp(-TAU * 36 / s.sampleRate));
+      sig.out = x - parameter(v, n, 'buzz') * 1.72 * (st.ic1 - st.ic2);
+      break;
+    }
+    case 'coupledStrings': {
+      const hz = 440 * Math.pow(2, (clamp(read(v, n, 'pitch', 60), 0.0, 127.0) - 69) / 12);
+
+      // Orthogonal rotations transfer energy between two detuned modes without gain.
+      const loss = Math.exp(-6.91 / (s.sampleRate * parameter(v, n, 'decay')));
+      const turn = TAU * 9 * parameter(v, n, 'coupling') / s.sampleRate;
+      const x = read(v, n, 'audio', 0);
+      for (let k = 0; k < 2; ++k) {
+        const angle = TAU * Math.min(0.46, hz * Math.pow(2, k * parameter(v, n, 'cents') / 1200) / s.sampleRate);
+        const a = st.y1[k] + (k === 0 ? x * 72 / s.sampleRate : 0);
+        const b = st.y2[k];
+        st.y1[k] = loss * (a * Math.cos(angle) - b * Math.sin(angle));
+        st.y2[k] = loss * (b * Math.cos(angle) + a * Math.sin(angle));
+      }
+      const a = st.y1[0];
+      const b = st.y2[0];
+      st.y1[0] = a * Math.cos(turn) - st.y1[1] * Math.sin(turn);
+      st.y2[0] = b * Math.cos(turn) - st.y2[1] * Math.sin(turn);
+      st.y1[1] = st.y1[1] * Math.cos(turn) + a * Math.sin(turn);
+      st.y2[1] = st.y2[1] * Math.cos(turn) + b * Math.sin(turn);
+      sig.out = x + parameter(v, n, 'mix') * Math.tanh(st.y1[1]);
+      st.amp = Math.max(Math.abs(sig.out), st.amp * 0.9995);
+      st.mode = st.amp > 0.00001 ? 1 : 0;
+      break;
+    }
+    case 'sympatheticBank': {
+      const hz = 440 * Math.pow(2, (clamp(read(v, n, 'pitch', 60), 0.0, 127.0) - 69) / 12);
+      const x = read(v, n, 'audio', 0);
+      const base = hz * Math.pow(2, parameter(v, n, 'interval') / 12);
+      const decay = parameter(v, n, 'decay');
+      const stretch = parameter(v, n, 'stretch');
+      let sum = 0;
+      for (let k = 0; k < 6; ++k) {
+        const freq = base * (k + 1) * (1 + stretch * 0.003 * k * k);
+        const loss = Math.exp(-6.91 * (1 + 0.19 * k) / (s.sampleRate * decay));
+        const drive = x * 42 / s.sampleRate / (1 + k);
+        sum += acousticMode(st, k, freq, loss, drive, s.sampleRate);
+      }
+      sig.out = x + parameter(v, n, 'mix') * Math.tanh(sum);
+      st.amp = Math.max(Math.abs(sig.out), st.amp * 0.9995);
+      st.mode = st.amp > 0.00001 ? 1 : 0;
+      break;
+    }
+    case 'airJet': {
+      const hz = 440 * Math.pow(2, (clamp(read(v, n, 'pitch', 60), 0.0, 127.0) - 69) / 12);
+      const breath = clamp(read(v, n, 'breath', 0), 0.0, 1.0) * parameter(v, n, 'pressure');
+      const air = white(st) * parameter(v, n, 'noise');
+
+      // Jet deflection saturates at the edge. Crossfade the two registers around the break.
+      const angle = parameter(v, n, 'angle') - 0.5;
+      const step = Math.min(0.225, hz * (1 + angle * 0.043 + 0.004 * (breath - 0.6)) / s.sampleRate);
+      st.phase += step;
+      st.phase -= Math.floor(st.phase);
+      const upper = clamp(10 * (breath - parameter(v, n, 'overblow')) + 0.5, 0.0, 1.0);
+      const jet = Math.sin(TAU * st.phase) * (1 - upper) + Math.sin(2 * TAU * st.phase) * upper;
+      st.ic1 += (air - st.ic1) * (1 - Math.exp(-TAU * 3700 / s.sampleRate));
+      const edge = (jet + angle + st.ic1 * 0.53) * (0.42 + breath * 0.56);
+      const flow = edge * (1 - 0.28 * edge * edge);
+      st.ic2 += (flow - st.ic2) * (1 - Math.exp(-TAU * 32 / s.sampleRate));
+      sig.out = breath * (flow - st.ic2 + 0.21 * (air - st.ic1)) * 0.47;
+      break;
+    }
+    case 'doubleReed': {
+      const hz = 440 * Math.pow(2, (clamp(read(v, n, 'pitch', 60), 0.0, 127.0) - 69) / 12);
+      const breath = clamp(read(v, n, 'breath', 0), 0.0, 1.0) * parameter(v, n, 'pressure');
+      const air = white(st) * parameter(v, n, 'noise');
+
+      // Pressure closes the blades. Flow through the gap drives a damped bore.
+      const angle = TAU * Math.min(0.43, hz / s.sampleRate);
+      const delta = breath - st.y2[0] + air * 0.11;
+      const gap = clamp(0.24 + parameter(v, n, 'opening') * 0.6 - delta * (1 - 0.66 * parameter(v, n, 'stiffness')), 0.0, 1.0);
+      const flow = gap * Math.sqrt(Math.abs(delta)) * (delta < 0 ? -1 : 1);
+      const drive = (flow - st.prev) * breath;
+      st.prev = flow;
+      const a = st.y1[0];
+      const b = st.y2[0];
+      const loss = Math.exp(-32 / s.sampleRate);
+      st.y1[0] = (a * Math.cos(angle) - b * Math.sin(angle)) * loss;
+      st.y2[0] = clamp((b * Math.cos(angle) + a * Math.sin(angle)) * loss + drive * 0.27, -1.0, 1.0);
+      st.phase += angle / TAU;
+      st.phase -= Math.floor(st.phase);
+      const reed = Math.tanh((1 + 4 * parameter(v, n, 'stiffness')) * (Math.sin(TAU * st.phase) + gap - 0.25));
+      st.ic1 += (reed - st.ic1) * (1 - Math.exp(-TAU * 45 / s.sampleRate));
+      sig.out = breath * (0.31 * (reed - st.ic1) + 0.22 * st.y2[0] + air * 0.07);
+      break;
+    }
+    case 'freeReedBank': {
+      const hz = 440 * Math.pow(2, (clamp(read(v, n, 'pitch', 60), 0.0, 127.0) - 69) / 12);
+      const breath = clamp(read(v, n, 'breath', 0), 0.0, 1.0) * parameter(v, n, 'pressure');
+      const air = white(st) * parameter(v, n, 'noise');
+
+      const spread = parameter(v, n, 'spread');
+      const bite = parameter(v, n, 'bite');
+      let sum = 0;
+      for (let k = 0; k < 3; ++k) {
+        const inc = hz * Math.pow(2, (k - 1) * spread / 1200) / s.sampleRate;
+        st.y1[k] += inc;
+        st.y1[k] -= Math.floor(st.y1[k]);
+        const x = Math.sin(TAU * st.y1[k]);
+        const slot = x * (1 + bite * x) / (1 + 1.8 * bite * x * x);
+        if (inc < 0.45) sum += slot;
+      }
+      st.ic1 += (sum - st.ic1) * (1 - Math.exp(-TAU * 28 / s.sampleRate));
+      sig.out = breath * ((sum - st.ic1) * 0.21 + air * 0.13);
+      break;
+    }
+    case 'loadedMembrane': {
+      const hz = 440 * Math.pow(2, (clamp(read(v, n, 'pitch', 60), 0.0, 127.0) - 69) / 12);
+      const gate = read(v, n, 'gate', 0) > 0 ? 1 : 0;
+      const hit = gate && !st.lastGate ? read(v, n, 'velocity', 1) : 0;
+      st.lastGate = gate > 0;
+
+      const press = clamp(read(v, n, 'pressure', 0), 0.0, 1.0);
+      const decay = parameter(v, n, 'decay');
+      const strike = parameter(v, n, 'strike');
+      const load = parameter(v, n, 'loading');
+      const bend = Math.pow(2, press * parameter(v, n, 'bend') / 12);
+      let sum = 0;
+      for (let k = 0; k < 8; ++k) {
+        const ratio = (1 + k * (0.59 + 0.41 * load) + k * k * 0.028 * (1 - load)) * bend;
+        const freq = hz * ratio;
+        const loss = Math.exp(-6.91 * (1 + 0.24 * k + press * 2) / (s.sampleRate * decay));
+        const drive = hit * Math.sin(Math.PI * (0.5 + k * strike)) / (1 + 0.55 * k);
+        sum += acousticMode(st, k, freq, loss, drive, s.sampleRate);
+      }
+      sig.out = sum * 0.26;
+      st.amp = Math.max(Math.abs(sig.out), st.amp * 0.9995);
+      st.mode = st.amp > 0.00001 ? 1 : 0;
+      break;
+    }
+    case 'gongResonator': {
+      const hz = 440 * Math.pow(2, (clamp(read(v, n, 'pitch', 60), 0.0, 127.0) - 69) / 12);
+      const gate = read(v, n, 'gate', 0) > 0 ? 1 : 0;
+      const hit = gate && !st.lastGate ? read(v, n, 'velocity', 1) : 0;
+      st.lastGate = gate > 0;
+
+      const press = clamp(read(v, n, 'pressure', 0), 0.0, 1.0);
+      const decay = parameter(v, n, 'decay');
+      const strike = parameter(v, n, 'strike');
+      st.env = Math.max(hit, st.env * Math.exp(-8 / s.sampleRate));
+      const stretch = parameter(v, n, 'spread');
+      const bloom = st.env * parameter(v, n, 'bloom');
+      let sum = 0;
+      for (let k = 0; k < 8; ++k) {
+        const ratio = (1 + k * (0.38 + stretch) + 0.107 * k * k) * (1 + bloom * (k + 1) * 0.023);
+        const freq = hz * ratio;
+        const loss = Math.exp(-6.91 * (1 + 0.24 * k + press * 2) / (s.sampleRate * decay));
+        const drive = hit * Math.sin(Math.PI * (0.5 + k * strike)) / (1 + 0.55 * k);
+        sum += acousticMode(st, k, freq, loss, drive, s.sampleRate);
+      }
+      sig.out = sum * 0.23;
+      st.amp = Math.max(Math.abs(sig.out), st.amp * 0.9995);
+      st.mode = st.amp > 0.00001 ? 1 : 0;
+      break;
+    }
+    case 'rattle': {
+      const gate = read(v, n, 'gate', 0) > 0 ? 1 : 0;
+      if (gate && !st.lastGate) st.env = read(v, n, 'velocity', 1);
+      st.lastGate = gate > 0;
+      st.env *= Math.exp(-5 / (s.sampleRate * parameter(v, n, 'decay')));
+      const collision = white(st) * 0.5 + 0.5;
+      if (collision < (90 + 2500 * parameter(v, n, 'density')) * st.env / s.sampleRate) st.amp = st.env;
+      st.amp *= Math.exp(-1230 / s.sampleRate);
+      const x = white(st) * st.amp;
+      st.ic1 += (x - st.ic1) * (1 - Math.exp(-TAU * (600 + 5800 * parameter(v, n, 'tone')) / s.sampleRate));
+      sig.out = (x - st.ic1) * 0.89;
+      st.mode = st.env + st.amp > 0.00001 ? 1 : 0;
+      break;
+    }
+    case 'jawHarp': {
+      const hz = 440 * Math.pow(2, (clamp(read(v, n, 'pitch', 60), 0.0, 127.0) - 69) / 12);
+      const gate = read(v, n, 'gate', 0) > 0 ? 1 : 0;
+      const hit = gate && !st.lastGate ? read(v, n, 'velocity', 1) : 0;
+      st.lastGate = gate > 0;
+
+      st.env = Math.max(hit, st.env * Math.exp(-6.91 / (s.sampleRate * parameter(v, n, 'decay'))));
+      st.phase += Math.min(0.22, hz / s.sampleRate);
+      st.phase -= Math.floor(st.phase);
+      const x = Math.sin(TAU * st.phase);
+      sig.out = st.env * 0.34 * Math.tanh((1 + 6 * parameter(v, n, 'buzz')) * x) * (1 + 0.45 * Math.sin(2 * TAU * st.phase));
+      st.amp = Math.max(Math.abs(sig.out), st.amp * 0.9995);
+      st.mode = st.amp > 0.00001 ? 1 : 0;
+      break;
+    }
+    case 'wheelBow': {
+      const hz = 440 * Math.pow(2, (clamp(read(v, n, 'pitch', 60), 0.0, 127.0) - 69) / 12);
+
+      const gate = read(v, n, 'gate', 0);
+      st.env += (gate - st.env) * (1 - Math.exp(-(gate > 0 ? 65 : 31) / s.sampleRate));
+      st.phase += parameter(v, n, 'speed') / s.sampleRate;
+      st.phase -= Math.floor(st.phase);
+      const wobble = parameter(v, n, 'uneven') * Math.sin(TAU * st.phase);
+      st.p0 += Math.min(0.45, hz * (1 + 0.008 * wobble) / s.sampleRate);
+      st.p0 -= Math.floor(st.p0);
+      const slip = (st.p0 - 0.5) * 2;
+      st.ic1 += (Math.tanh(slip * (1 + 3 * parameter(v, n, 'pressure'))) - st.ic1) * (1 - Math.exp(-TAU * 2900 / s.sampleRate));
+      sig.out = st.env * (0.32 + wobble * 0.08) * (st.ic1 + white(st) * 0.025 * parameter(v, n, 'pressure'));
+      st.amp = Math.max(Math.abs(sig.out), st.amp * 0.9995);
+      st.mode = st.amp > 0.00001 ? 1 : 0;
+      break;
+    }
+    case 'dronePipe': {
+      const hz = 440 * Math.pow(2, (parameter(v, n, 'root') - 69) / 12);
+      st.ic1 += (white(st) - st.ic1) * (1 - Math.exp(-14 / s.sampleRate));
+      st.phase += hz * (1 + st.ic1 * parameter(v, n, 'drift') * 0.09) / s.sampleRate;
+      st.phase -= 2 * Math.floor(st.phase / 2);
+      const x = Math.sin(TAU * st.phase) + parameter(v, n, 'fifth') * Math.sin(1.5 * TAU * st.phase);
+      sig.out = read(v, n, 'breath', 0) * Math.tanh(1.7 * x) * 0.28;
+      break;
+    }
+    case 'mouthCavity': {
+      const x = read(v, n, 'audio', 0);
+      const size = parameter(v, n, 'size');
+      const decay = parameter(v, n, 'decay');
+      let sum = 0;
+      for (let k = 0; k < 4; ++k) {
+        const freq = (310 + 1190 * size) * (1 + k * (2.9 - size * 1.7));
+        const loss = Math.exp(-6.91 * (1 + k * 0.28) / (s.sampleRate * decay));
+        const drive = x * 920 / s.sampleRate / (1 + k);
+        sum += acousticMode(st, k, freq, loss, drive, s.sampleRate);
+      }
+      sig.out = x + parameter(v, n, 'mix') * (Math.tanh(sum) - 0.65 * x);
+      st.amp = Math.max(Math.abs(sig.out), st.amp * 0.9995);
+      st.mode = st.amp > 0.00001 ? 1 : 0;
+      break;
+    }
+    case 'bodyResonator': {
+      const x = read(v, n, 'audio', 0);
+      const size = parameter(v, n, 'size');
+      const decay = parameter(v, n, 'decay');
+      let sum = 0;
+      for (let k = 0; k < 4; ++k) {
+        const freq = (340 - 235 * size) * (1 + k * 0.61 + k * k * 0.26);
+        const loss = Math.exp(-6.91 * (1 + k * 0.28) / (s.sampleRate * decay));
+        const drive = x * 920 / s.sampleRate / (1 + k);
+        sum += acousticMode(st, k, freq, loss, drive, s.sampleRate);
+      }
+      sig.out = x + parameter(v, n, 'mix') * (Math.tanh(sum) - 0.65 * x);
+      st.amp = Math.max(Math.abs(sig.out), st.amp * 0.9995);
+      st.mode = st.amp > 0.00001 ? 1 : 0;
+      break;
+    }
+    case 'bambooResonator': {
+      const hz = 440 * Math.pow(2, (clamp(read(v, n, 'pitch', 60), 0.0, 127.0) - 69) / 12);
+
+      const x = read(v, n, 'audio', 0);
+      const size = parameter(v, n, 'size');
+      const decay = parameter(v, n, 'decay');
+      let sum = 0;
+      for (let k = 0; k < 4; ++k) {
+        const freq = hz * (1 + k * (1 + size));
+        const loss = Math.exp(-6.91 * (1 + k * 0.28) / (s.sampleRate * decay));
+        const drive = x * 920 / s.sampleRate / (1 + k);
+        sum += acousticMode(st, k, freq, loss, drive, s.sampleRate);
+      }
+      sig.out = x + parameter(v, n, 'mix') * (Math.tanh(sum) - 0.65 * x);
+      st.amp = Math.max(Math.abs(sig.out), st.amp * 0.9995);
+      st.mode = st.amp > 0.00001 ? 1 : 0;
+      break;
+    }
+    case 'skinSnare': {
+      const x = read(v, n, 'audio', 0);
+      st.env = Math.max(Math.abs(x), st.env * Math.exp(-(20 + 96 * parameter(v, n, 'damping')) / s.sampleRate));
+      const noise = white(st) * st.env;
+      st.ic1 += (noise - st.ic1) * (1 - Math.exp(-TAU * (500 + 5400 * parameter(v, n, 'tension')) / s.sampleRate));
+      sig.out = x + (noise - st.ic1) * parameter(v, n, 'rattle');
+      st.amp = Math.max(Math.abs(sig.out), st.amp * 0.9995);
+      st.mode = st.amp > 0.00001 ? 1 : 0;
+      break;
+    }
+    case 'tremoloPicker': {
+      const gate = read(v, n, 'gate', 0);
+      if (gate <= 0) st.phase = 0;
+      sig.out = st.phase < parameter(v, n, 'width') ? gate : 0;
+      st.phase += parameter(v, n, 'speed') / s.sampleRate;
+      st.phase -= Math.floor(st.phase);
+      break;
+    }
+    case 'strummer': {
+      const gate = read(v, n, 'gate', 0);
+      // The incoming gate starts one strum. Keep its delay fixed even when
+      // bend, glide or a modulated knob changes before the attack.
+      if (gate > 0 && st.phase === 0) {
+        const count = parameter(v, n, 'strings');
+        const note = Math.floor(read(v, n, 'pitch', 60) + 0.5);
+        const lane = Math.floor((note - 12 * Math.floor(note / 12)) * count / 12);
+        st.value = (parameter(v, n, 'reverse') > 0 ? count - lane - 1 : lane) * parameter(v, n, 'spacing');
+      }
+      st.phase = gate > 0 ? st.phase + 1000 / s.sampleRate : 0;
+      sig.out = gate > 0 && st.phase >= st.value ? gate : 0;
+      break;
+    }
+    case 'ornament': {
+      const gate = read(v, n, 'gate', 0);
+      st.phase = gate > 0 ? st.phase + 1000 / s.sampleRate : 0;
+      sig.out = read(v, n, 'pitch', 60) + (gate > 0 && st.phase < parameter(v, n, 'time') ? parameter(v, n, 'interval') : 0);
+      break;
+    }
+    case 'expressiveSlide': {
+      const gate = read(v, n, 'gate', 0);
+      st.phase = gate > 0 ? Math.min(1.0, st.phase + 1000 / (s.sampleRate * parameter(v, n, 'time'))) : 0;
+      sig.out = read(v, n, 'pitch', 60) + (gate > 0 ? parameter(v, n, 'depth') * Math.pow(1 - st.phase, 0.4 + 3 * parameter(v, n, 'curve')) : 0);
+      break;
+    }
+    case 'breathControl': {
+      const gate = read(v, n, 'gate', 0);
+      const ms = gate > 0 ? parameter(v, n, 'attack') : parameter(v, n, 'release');
+      st.env += (gate - st.env) * (1 - Math.exp(-5000 / (s.sampleRate * ms)));
+      st.phase += 5.2 / s.sampleRate;
+      st.phase -= Math.floor(st.phase);
+      sig.out = st.env * (0.86 + read(v, n, 'pressure', 0) * 0.14 + Math.sin(TAU * st.phase) * parameter(v, n, 'flutter') * 0.12);
+      st.mode = st.env > 0.00001 ? 1 : 0;
+      break;
+    }
+    case 'bowArticulation': {
+      const gate = read(v, n, 'gate', 0);
+      st.phase += parameter(v, n, 'speed') / s.sampleRate;
+      st.phase -= Math.floor(st.phase);
+      const reversal = Math.pow(Math.abs(Math.cos(Math.PI * st.phase)), 16);
+      st.env += (gate - st.env) * (1 - Math.exp(-95 / s.sampleRate));
+      sig.out = st.env * (1 - reversal * parameter(v, n, 'depth')) * (0.78 + 0.22 * read(v, n, 'pressure', 0) + white(st) * parameter(v, n, 'grit') * 0.15);
+      st.mode = st.env > 0.00001 ? 1 : 0;
+      break;
+    }
+    case 'handMute': {
+      const target = read(v, n, 'gate', 0) > 0 ? 1 - read(v, n, 'pressure', 0) * parameter(v, n, 'amount') : 1 - parameter(v, n, 'amount');
+      if (!st.ready) { st.env = target; st.ready = true; }
+      st.env += (target - st.env) * (1 - Math.exp(-5000 / (parameter(v, n, 'time') * s.sampleRate)));
+      const x = read(v, n, 'audio', 0);
+      st.ic1 += (x - st.ic1) * (1 - Math.exp(-TAU * (360 + 9400 * st.env * st.env) / s.sampleRate));
+      sig.out = st.env * st.ic1;
+      break;
+    }
+    case 'microtuning': {
+      const pitch = read(v, n, 'pitch', 60);
+      const key = Math.floor(pitch + 0.5);
+      const tone = key - 12 * Math.floor(key / 12);
+      const cents = tone === 0 ? parameter(v, n, 'note0') :
+        tone === 1 ? parameter(v, n, 'note1') :
+        tone === 2 ? parameter(v, n, 'note2') :
+        tone === 3 ? parameter(v, n, 'note3') :
+        tone === 4 ? parameter(v, n, 'note4') :
+        tone === 5 ? parameter(v, n, 'note5') :
+        tone === 6 ? parameter(v, n, 'note6') :
+        tone === 7 ? parameter(v, n, 'note7') :
+        tone === 8 ? parameter(v, n, 'note8') :
+        tone === 9 ? parameter(v, n, 'note9') :
+        tone === 10 ? parameter(v, n, 'note10') : parameter(v, n, 'note11');
+      sig.out = pitch + cents / 100;
       break;
     }
     case 'bitCrusher': {

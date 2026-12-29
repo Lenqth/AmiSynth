@@ -259,7 +259,10 @@ int main(int argc, char **argv) {
                   await wait(()=>document.querySelector('[data-modular-menu] input[type=search]'),'search menu');
                   const search=document.querySelector('[data-modular-menu] input[type=search]');
                   search.value='pluck'; search.dispatchEvent(new Event('input',{bubbles:true}));
-                  await wait(()=>document.querySelectorAll('[data-modular-menu] [role=menuitem]').length===1,'search filter');
+                  await wait(() => {
+                    const labels = [...document.querySelectorAll('[data-modular-menu] [role=menuitem]')].map(b => b.textContent.trim());
+                    return labels[0] === 'Pluck String' && labels.includes('Tremolo Picker') && !labels.includes('Buzz Bridge');
+                  }, 'search filter');
                   search.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
                   await wait(async ()=>(await state()).nodes.some(n=>n.type==='string'),'add from search');
                   await window.amisynthBridge({action:'smoke-result',ok:true,presets:presets.length,nodes:7,cutoff:1700});
